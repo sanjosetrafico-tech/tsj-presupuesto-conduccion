@@ -2992,7 +2992,8 @@ function inspSharedRowToRec(row){
   return {
     week:row.week_start,
     tasks:inspNormalizeStoredTasks(Array.isArray(row.tasks)?row.tasks:[]),
-    findings:inspNormalizeFindings(Array.isArray(row.findings)?row.findings:[]),
+    findings:inspNormalizeFindings((Array.isArray(row.findings)?row.findings:[]).filter(f=>f?.kind!=='__meta__')),
+    dismissedProposals:(Array.isArray(row.findings)?row.findings:[]).find(f=>f?.kind==='__meta__')?.dismissedProposals||[],
     files:Array.isArray(row.source_files)?row.source_files:[],
     updatedAt:row.updated_at||new Date().toISOString(),
     updatedBy:row.updated_username||'Compartido'
@@ -3018,7 +3019,10 @@ async function inspSaveSharedCalendar(rec){
   const payload=[{
     week_start:week,
     tasks:inspNormalizeStoredTasks(rec.tasks||[]),
-    findings:inspNormalizeFindings(rec.findings||[]),
+    findings:[
+      ...inspNormalizeFindings(rec.findings||[]),
+      {kind:'__meta__',dismissedProposals:Array.isArray(rec.dismissedProposals)?rec.dismissedProposals:[]}
+    ],
     source_files:Array.isArray(rec.files)?rec.files:[],
     updated_username:'Plan Servicio Web',
     updated_at:new Date().toISOString()
@@ -3209,6 +3213,7 @@ function analyzeInspectorRows(rows){
   const lineStats=new Map();
   const driverStats=new Map();
   const driverDailyPct=new Map();
+  const driverDailyCounts=new Map();
 
   rows.forEach(rec=>{
     const line=inspCanonicalLine(inspField(rec,['Linea','Línea','Ramal']));
@@ -3226,6 +3231,18 @@ function analyzeInspectorRows(rows){
       if(!prev||dailyAdelanto-dailyHorario>prev.adelanto-prev.horario){
         driverDailyPct.set(key,{line,legajo,date,adelanto:dailyAdelanto,horario:dailyHorario,shift});
       }
+    }
+
+    if(line&&legajo&&date&&estado){
+      const dailyKey=line+'|'+legajo+'|'+date;
+      const dc=driverDailyCounts.get(dailyKey)||{
+        line,legajo,date,shift,
+        horario:0,adelanto:0,atraso:0,total:0
+      };
+      dc[estado]=(dc[estado]||0)+1;
+      dc.total++;
+      if(shift)dc.shift=shift;
+      driverDailyCounts.set(dailyKey,dc);
     }
 
     if(line&&estado){
@@ -3252,6 +3269,23 @@ function analyzeInspectorRows(rows){
       ds.totalIncumplimientos++;
       driverStats.set(key,ds);
     }
+  });
+
+  // Si el Excel no trae columnas de porcentaje, calcularlas desde
+  // los registros diarios Horario / Adelanto / Atraso por conductor.
+  driverDailyCounts.forEach(dc=>{
+    if(!dc.total)return;
+    const derived={
+      line:dc.line,
+      legajo:dc.legajo,
+      date:dc.date,
+      adelanto:inspPct(dc.adelanto,dc.total),
+      horario:inspPct(dc.horario,dc.total),
+      shift:dc.shift||''
+    };
+    const key=dc.line+'|'+dc.legajo+'|'+dc.date;
+    const explicit=driverDailyPct.get(key);
+    if(!explicit)driverDailyPct.set(key,derived);
   });
 
   const findings=[];
@@ -3585,6 +3619,7 @@ function startNewInspectorCalendar(){
   inspectorImportedFiles=[];
   inspectorImportedRows=[];
   inspectorAutoProposals=[];
+  inspectorDismissedProposals=new Set();
   renderInspectorAnalysis();
   renderInspectorCalendar();
   clearInspectorEditor();
@@ -3645,6 +3680,9 @@ function inspHistoricalLineCandidates(){
     s.below90>=2 &&
     (s.avg<88||s.low7080>=1)
   ).sort((a,b)=>b.score-a.score||a.avg-b.avg);
+}
+function inspProposalKey(p){
+  return [p?.date||'',p?.shift||'',p?.line||'',p?.task||'',p?.legajo||''].join('|');
 }
 function inspBuildAutoProposals(){
   // Una semana nueva no hereda propuestas ni datos de semanas anteriores.
@@ -3715,15 +3753,17 @@ function moveInspectorProposal(id){
   document.getElementById('inspectorEditor').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function deleteInspectorProposal(id){
-  inspectorDismissedProposals.add(id);
+  const p=inspectorAutoProposals.find(x=>x.id===id);
+  if(!p)return;
+  inspectorDismissedProposals.add(inspProposalKey(p));
   renderInspectorCalendar();
   const state=document.getElementById('inspectorSaveState');
-  if(state)state.textContent='Sugerencia eliminada · cambios sin guardar';
+  if(state)state.textContent='Sugerencia eliminada para esta semana · cambios sin guardar';
 }
 function renderInspectorCalendar(){
   const grid=document.getElementById('inspectorCalendarGrid');if(!grid)return;
   const dates=inspWeekDates();
-  inspectorAutoProposals=inspBuildAutoProposals().filter(p=>!inspectorDismissedProposals.has(p.id));
+  inspectorAutoProposals=inspBuildAutoProposals().filter(p=>!inspectorDismissedProposals.has(inspProposalKey(p)));
   const tasksKpi=document.getElementById('inspTasksKpi');
   if(tasksKpi)tasksKpi.textContent=inspectorFindings.length+inspectorAutoProposals.length;
   document.getElementById('inspectorWeekLabel').textContent='Semana '+inspWeekTitle();
@@ -3832,7 +3872,7 @@ async function saveInspectorCalendar(){
   const week=inspMonday(rawWeek);
   inspectorTasks=inspNormalizeStoredTasks(inspectorTasks);
   inspectorFindings=inspNormalizeFindings(inspectorFindings);
-  const rec={week,tasks:inspectorTasks,findings:inspectorFindings,files:inspectorImportedFiles,updatedAt:new Date().toISOString(),updatedBy:'Plan Servicio Web'};
+  const rec={week,tasks:inspectorTasks,findings:inspectorFindings,files:inspectorImportedFiles,dismissedProposals:[...inspectorDismissedProposals],updatedAt:new Date().toISOString(),updatedBy:'Plan Servicio Web'};
 
   const state=document.getElementById('inspectorSaveState');
   if(state)state.textContent='Guardando…';
@@ -3868,6 +3908,7 @@ async function loadInspectorWeek(force=true){
     inspectorTasks=Array.isArray(rec.tasks)?inspNormalizeStoredTasks(rec.tasks):[];
     inspectorFindings=Array.isArray(rec.findings)?inspNormalizeFindings(rec.findings):[];
     inspectorImportedFiles=Array.isArray(rec.files)?rec.files:[];
+    inspectorDismissedProposals=new Set(Array.isArray(rec.dismissedProposals)?rec.dismissedProposals:[]);
     document.getElementById('inspectorSaveState').textContent=(inspectorSharedStore[week]?'Compartido · ':'Local · ')+new Date(rec.updatedAt||Date.now()).toLocaleString('es-AR');
   }else{
     inspectorTasks=[];inspectorFindings=[];inspectorImportedFiles=[];
