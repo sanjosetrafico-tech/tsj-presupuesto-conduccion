@@ -1778,6 +1778,10 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
       #tab-pre-jornadas .pj-neg{color:#b83b32;background:#fff0ee;font-weight:800}
       #tab-pre-jornadas .pj-ft{font-weight:900}
       #tab-pre-jornadas .pj-error{color:#b83b32;font-size:13px;font-weight:700}
+      #tab-pre-jornadas .pj-save{padding:7px 10px;font-size:12px;white-space:nowrap}
+      #tab-pre-jornadas .pj-save[hidden]{display:none!important}
+      #tab-pre-jornadas .pj-save:disabled{opacity:.45;cursor:not-allowed}
+      #tab-pre-jornadas .pj-action{width:90px;text-align:center}
     </style>
     <div class="budget-context"><div><h2>Pre Jornadas</h2><p>Simulación mensual y anual de jornadas de conducción · 2027.</p></div><div class="controls"><button type="button" class="btn ghost" data-pj="xlsx">Exportar Excel</button><button type="button" class="btn pdf" data-pj="pdf">Descargar PDF</button></div></div>
     <div class="cards pj-cards" id="pj-kpis"></div>
@@ -1792,10 +1796,10 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
         <button class="btn ghost" type="button" data-pj="reset">Restablecer 2027</button>
       </div>
       <p id="pj-error" class="pj-error" role="status"></p>
-      <p class="help">Los cambios válidos se guardan en este navegador. La proyección no modifica Pre Conducción ni Plan mensual.</p>
+      <p class="help">Los cambios se calculan al instante. Guardá cada mes desde su propia fila; solo se conserva lo guardado en este navegador. La proyección no modifica Pre Conducción ni Plan mensual.</p>
     </section>
     <section class="panel"><div class="panel-head"><div><h2>Proyección anual 2027</h2><p class="help">Ausentismo calculado sobre las jornadas necesarias, redondeado hacia arriba. Los FT anuales suman los déficits mensuales sin compensarlos con excedentes.</p></div></div>
-      <div class="pj-scroll"><table class="pj-table"><thead><tr><th>Mes</th><th>Jornadas necesarias</th><th>Días</th><th>Dotación</th><th>Francos</th><th>Feriados</th><th>Trabajan feriado</th><th>Jornadas disponibles</th><th>Aus. %</th><th>Aus. jornadas</th><th>Disponibilidad neta</th><th>Saldo mensual</th><th>FT necesarios</th></tr></thead><tbody id="pj-rows"></tbody><tfoot id="pj-totals"></tfoot></table></div>
+      <div class="pj-scroll"><table class="pj-table"><thead><tr><th>Mes</th><th>Jornadas necesarias</th><th>Días</th><th>Dotación</th><th>Francos</th><th>Feriados</th><th>Trabajan feriado</th><th>Jornadas disponibles</th><th>Aus. %</th><th>Aus. jornadas</th><th>Disponibilidad neta</th><th>Saldo mensual</th><th>FT necesarios</th><th class="pj-action">Acción</th></tr></thead><tbody id="pj-rows"></tbody><tfoot id="pj-totals"></tfoot></table></div>
       <p class="footer-note">Disponibilidad neta = jornadas disponibles menos ausentismo. Saldo = disponibilidad neta menos jornadas necesarias.</p>
     </section>
     <section class="panel"><div class="panel-head"><div><h2>Feriados nacionales 2027</h2><p class="help">Calendario base suministrado para la planificación; no incluye eventuales días turísticos adicionales. El traslado de noviembre está pendiente en la referencia.</p></div><select id="pj-month" aria-label="Filtrar detalle por mes"><option value="0">Todo el año</option></select></div>
@@ -1820,7 +1824,26 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
     const valid=(r,i)=>['need','dot','off','hol','cover'].every(k=>Number.isInteger(r[k])&&r[k]>=0)&&Number.isFinite(r.abs)&&r.abs>=0&&r.abs<=100&&r.off+r.hol<=days(i)&&r.cover<=r.dot;
     let rows=fresh();
     try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(saved)&&saved.length===12&&saved.every(valid))rows=saved;}catch(e){}
-    const store=()=>{try{localStorage.setItem(key,JSON.stringify(rows));}catch(e){by('pj-error').textContent='No se pudo guardar en este navegador.';}};
+    let savedRows=rows.map(r=>({...r}));
+    const dirty=i=>Object.keys(initial[i]).some(k=>rows[i][k]!==savedRows[i][k]);
+    function persist(next){
+      try{localStorage.setItem(key,JSON.stringify(next));savedRows=next.map(r=>({...r}));return true;}
+      catch(e){by('pj-error').textContent='No se pudo guardar en este navegador.';return false;}
+    }
+    function saveMonth(i){
+      if(!Number.isInteger(i)||i<0||i>=12||!dirty(i))return;
+      const tr=by('pj-rows').children[i];
+      if(tr.querySelector('[aria-invalid="true"]'))return;
+      let next=savedRows.map(r=>({...r}));
+      try{const latest=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(latest)&&latest.length===12&&latest.every(valid))next=latest.map(r=>({...r}));}catch(e){}
+      const previous=savedRows;
+      next[i]={...rows[i]};
+      if(!persist(next))return;
+      let redraw=false;
+      rows.forEach((r,j)=>{if(j!==i&&Object.keys(initial[j]).every(k=>r[k]===previous[j][k])&&Object.keys(initial[j]).some(k=>r[k]!==next[j][k])){rows[j]={...next[j]};redraw=true;}});
+      by('pj-error').textContent='';
+      if(redraw)draw();else refresh();
+    }
     const headers=['Mes','Jornadas necesarias','Días','Dotación','Francos','Feriados','Trabajan feriado','Jornadas disponibles','Aus. %','Aus. jornadas','Disponibilidad neta','Saldo mensual','FT necesarios'];
     const values=(r,i)=>{const c=calc(r,days(i));return [months[i],r.need,days(i),r.dot,r.off,r.hol,r.cover,c.gross,r.abs,c.abs,c.net,c.bal,c.ft];};
     const results=()=>rows.map(values);
@@ -1828,15 +1851,16 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
     const fmt=(n)=>typeof n==='number'?number(n):n;
     const input=(r,i,k,label,step=1)=>'<input type="number" min="0" step="'+step+'" data-row="'+i+'" data-field="'+k+'" value="'+r[k]+'" aria-label="'+months[i]+' '+label+'">';
     function draw(){
-      by('pj-rows').innerHTML=rows.map((r,i)=>'<tr><td><strong>'+months[i]+'</strong></td><td>'+input(r,i,'need','jornadas necesarias')+'</td><td class="num">'+days(i)+'</td><td>'+input(r,i,'dot','dotación')+'</td><td>'+input(r,i,'off','francos')+'</td><td>'+input(r,i,'hol','feriados')+'</td><td>'+input(r,i,'cover','trabajan feriado')+'</td><td class="num" data-out="gross"></td><td>'+input(r,i,'abs','ausentismo',0.1)+'</td><td class="num" data-out="abs"></td><td class="num" data-out="net"></td><td class="num" data-out="bal"></td><td class="num pj-ft" data-out="ft"></td></tr>').join('');
+      by('pj-rows').innerHTML=rows.map((r,i)=>'<tr><td><strong>'+months[i]+'</strong></td><td>'+input(r,i,'need','jornadas necesarias')+'</td><td class="num">'+days(i)+'</td><td>'+input(r,i,'dot','dotación')+'</td><td>'+input(r,i,'off','francos')+'</td><td>'+input(r,i,'hol','feriados')+'</td><td>'+input(r,i,'cover','trabajan feriado')+'</td><td class="num" data-out="gross"></td><td>'+input(r,i,'abs','ausentismo',0.1)+'</td><td class="num" data-out="abs"></td><td class="num" data-out="net"></td><td class="num" data-out="bal"></td><td class="num pj-ft" data-out="ft"></td><td class="pj-action"><button type="button" class="btn primary pj-save" data-pj="save" data-month="'+i+'" aria-label="Guardar '+months[i]+'" hidden>Guardar</button></td></tr>').join('');
       refresh();
     }
     function refresh(){
       const a=results(),t=total();
       by('pj-rows').querySelectorAll('tr').forEach((tr,i)=>{
         const c=calc(rows[i],days(i));for(const k of Object.keys(c)){const el=tr.querySelector('[data-out="'+k+'"]');if(!el)continue;el.textContent=(k==='bal'&&c[k]>0?'+':'')+number(c[k]);if(k==='bal'){el.classList.toggle('pj-pos',c[k]>=0);el.classList.toggle('pj-neg',c[k]<0);}if(k==='ft')el.classList.toggle('pj-neg',c[k]>0);}
+        const save=tr.querySelector('.pj-save');save.hidden=!dirty(i);save.disabled=!!tr.querySelector('[aria-invalid="true"]');
       });
-      by('pj-totals').innerHTML='<tr class="total-row">'+t.map((x,i)=>'<td class="'+(i?'num':'')+'">'+fmt(x)+'</td>').join('')+'</tr>';
+      by('pj-totals').innerHTML='<tr class="total-row">'+t.map((x,i)=>'<td class="'+(i?'num':'')+'">'+fmt(x)+'</td>').join('')+'<td></td></tr>';
       by('pj-kpis').innerHTML=[['Jornadas necesarias',t[1],'Plan de servicio',''],['Disponibilidad bruta',t[7],'Antes de ausentismo',''],['Ausentismo',t[9],'Jornadas descontadas',''],['Disponibilidad neta',t[10],'Luego de ausentismo',''],['Saldo anual',t[11],'No compensa FT mensuales',t[11]<0?'negative':'positive'],['FT necesarios',t[12],'Suma de déficits mensuales',t[12]>0?'negative':'positive']].map(x=>'<div class="card '+x[3]+'"><div class="label">'+x[0]+'</div><div class="value">'+number(x[1])+'</div><div class="hint">'+x[2]+'</div></div>').join('');
       showHolidays();
     }
@@ -1870,16 +1894,18 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
     root.addEventListener('input',e=>{
       const el=e.target;if(!el.matches('[data-row][data-field]'))return;
       const i=Number(el.dataset.row),k=el.dataset.field,v=el.valueAsNumber,candidate={...rows[i],[k]:v};
-      if(!valid(candidate,i)){el.setAttribute('aria-invalid','true');by('pj-error').textContent='Revisá '+months[i]+': valores no negativos, cobertura menor o igual a dotación, francos y feriados dentro del mes.';return;}
-      el.removeAttribute('aria-invalid');rows[i]=candidate;by('pj-error').textContent='';store();refresh();
+      if(!valid(candidate,i)){el.setAttribute('aria-invalid','true');by('pj-error').textContent='Revisá '+months[i]+': valores no negativos, cobertura menor o igual a dotación, francos y feriados dentro del mes.';refresh();return;}
+      el.removeAttribute('aria-invalid');rows[i]=candidate;by('pj-error').textContent='';refresh();
     });
-    root.addEventListener('change',e=>{const el=e.target;if(el.matches('[data-row][data-field]')&&el.getAttribute('aria-invalid')==='true'){el.value=rows[Number(el.dataset.row)][el.dataset.field];el.removeAttribute('aria-invalid');by('pj-error').textContent='Valor inválido: se conservó el último valor válido.';}if(el.id==='pj-month')showHolidays();});
+    root.addEventListener('change',e=>{const el=e.target;if(el.matches('[data-row][data-field]')&&el.getAttribute('aria-invalid')==='true'){el.value=rows[Number(el.dataset.row)][el.dataset.field];el.removeAttribute('aria-invalid');by('pj-error').textContent='Valor inválido: se conservó el último valor válido.';refresh();}if(el.id==='pj-month')showHolidays();});
     root.addEventListener('click',e=>{
-      const action=e.target.closest('[data-pj]')?.dataset.pj;if(!action)return;
-      if(action==='apply'){const params={dot:by('pj-dot').valueAsNumber,off:by('pj-off').valueAsNumber,cover:by('pj-cover').valueAsNumber,abs:by('pj-abs').valueAsNumber};const next=rows.map(r=>({...r,...params}));if(!next.every(valid)){by('pj-error').textContent='Revisá los parámetros generales: cobertura no puede superar dotación, y francos más feriados no pueden superar los días del mes.';return;}rows=next;by('pj-error').textContent='';store();draw();}
-      if(action==='reset'&&confirm('¿Restablecer la proyección original 2027?')){rows=fresh();by('pj-dot').value=127;by('pj-off').value=6;by('pj-cover').value=40;by('pj-abs').value=2.3;by('pj-error').textContent='';store();draw();}
+      const button=e.target.closest('[data-pj]');const action=button?.dataset.pj;if(!action)return;
+      if(action==='save'){saveMonth(Number(button.dataset.month));return;}
+      if(action==='apply'){const params={dot:by('pj-dot').valueAsNumber,off:by('pj-off').valueAsNumber,cover:by('pj-cover').valueAsNumber,abs:by('pj-abs').valueAsNumber};const next=rows.map(r=>({...r,...params}));if(!next.every(valid)){by('pj-error').textContent='Revisá los parámetros generales: cobertura no puede superar dotación, y francos más feriados no pueden superar los días del mes.';return;}rows=next;by('pj-error').textContent='';draw();}
+      if(action==='reset'&&confirm('¿Restablecer la proyección original 2027? Los cambios quedarán pendientes hasta guardar cada mes.')){rows=fresh();by('pj-dot').value=127;by('pj-off').value=6;by('pj-cover').value=40;by('pj-abs').value=2.3;by('pj-error').textContent='';draw();}
       if(action==='xlsx')exportExcel();if(action==='pdf')exportPDF();
     });
+    window.addEventListener('beforeunload',e=>{if(rows.some((_,i)=>dirty(i))){e.preventDefault();e.returnValue='';}});
     draw();
   })();
   </script>
