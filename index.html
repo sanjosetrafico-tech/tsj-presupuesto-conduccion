@@ -1573,8 +1573,9 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
   <nav class="service-tabs" aria-label="Módulos de Plan Servicio">
     <button class="service-tab active" data-tab="plan-diario" onclick="showServiceTab('plan-diario')">Plan diario</button>
     <button class="service-tab" data-tab="plan-mensual" onclick="showServiceTab('plan-mensual')">Plan mensual</button>
-    <button class="service-tab" data-tab="presupuesto-conduccion" onclick="showServiceTab('presupuesto-conduccion')">Presupuesto conducción</button>
-    <button class="service-tab" data-tab="presupuesto-km" onclick="showServiceTab('presupuesto-km')">Presupuesto KM</button>
+    <button class="service-tab" data-tab="presupuesto-conduccion" onclick="showServiceTab('presupuesto-conduccion')">Pre Conducción</button>
+    <button class="service-tab" data-tab="pre-jornadas" onclick="showServiceTab('pre-jornadas')">Pre Jornadas</button>
+    <button class="service-tab" data-tab="presupuesto-km" onclick="showServiceTab('presupuesto-km')">Pre KM</button>
     <button class="service-tab" data-tab="calendario-inspector" onclick="showServiceTab('calendario-inspector')">Calendario Inspector</button>
     <button class="service-tab" data-tab="facturas-area" onclick="showServiceTab('facturas-area')">Control FC</button>
   </nav>
@@ -1682,7 +1683,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
     <div class="budget-context">
       <div>
         <div class="module-kicker">PRESUPUESTO</div>
-        <h2>Presupuesto conducción</h2>
+        <h2>Pre Conducción</h2>
         <p>Simulación mensual de dotación, francos, licencias e incidencias.</p>
       </div>
       <div class="controls">
@@ -1759,11 +1760,134 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 
   </section>
 
+
+  <section class="service-tab-panel" id="tab-pre-jornadas">
+    <style>
+      #tab-pre-jornadas .pj-cards{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+      #tab-pre-jornadas .pj-cards .card{min-height:110px;padding:16px}
+      #tab-pre-jornadas .pj-cards .value{font-size:30px}
+      #tab-pre-jornadas .pj-scroll{overflow-x:auto}
+      #tab-pre-jornadas .pj-table{min-width:1100px}
+      #tab-pre-jornadas .pj-table th{text-align:center}
+      #tab-pre-jornadas .pj-table td{padding:7px 6px}
+      #tab-pre-jornadas .pj-table input{min-width:60px;text-align:right;padding:6px}
+      #tab-pre-jornadas .pj-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:12px 0}
+      #tab-pre-jornadas .pj-controls label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700}
+      #tab-pre-jornadas .pj-controls input{width:125px}
+      #tab-pre-jornadas .pj-pos{color:#00895b;background:#edf9f4;font-weight:800}
+      #tab-pre-jornadas .pj-neg{color:#b83b32;background:#fff0ee;font-weight:800}
+      #tab-pre-jornadas .pj-ft{font-weight:900}
+      #tab-pre-jornadas .pj-error{color:#b83b32;font-size:13px;font-weight:700}
+    </style>
+    <div class="budget-context"><div><h2>Pre Jornadas</h2><p>Simulación mensual y anual de jornadas de conducción · 2027.</p></div><div class="controls"><button type="button" class="btn ghost" data-pj="xlsx">Exportar Excel</button><button type="button" class="btn pdf" data-pj="pdf">Descargar PDF</button></div></div>
+    <div class="cards pj-cards" id="pj-kpis"></div>
+    <section class="panel">
+      <div class="panel-head"><div><h2>Parámetros generales</h2><p class="help">Aplicá los valores a todos los meses o modificá cada fila por separado.</p></div></div>
+      <div class="pj-controls">
+        <label>Dotación<input class="input" id="pj-dot" type="number" min="0" step="1" value="127"></label>
+        <label>Francos obligatorios<input class="input" id="pj-off" type="number" min="0" max="28" step="1" value="6"></label>
+        <label>Trabajan por feriado<input class="input" id="pj-cover" type="number" min="0" step="1" value="40"></label>
+        <label>Ausentismo (%)<input class="input" id="pj-abs" type="number" min="0" max="100" step="0.1" value="2.3"></label>
+        <button class="btn primary" type="button" data-pj="apply">Aplicar a todo el año</button>
+        <button class="btn ghost" type="button" data-pj="reset">Restablecer 2027</button>
+      </div>
+      <p id="pj-error" class="pj-error" role="status"></p>
+      <p class="help">Los cambios válidos se guardan en este navegador. La proyección no modifica Pre Conducción ni Plan mensual.</p>
+    </section>
+    <section class="panel"><div class="panel-head"><div><h2>Proyección anual 2027</h2><p class="help">Ausentismo calculado sobre las jornadas necesarias, redondeado hacia arriba. Los FT anuales suman los déficits mensuales sin compensarlos con excedentes.</p></div></div>
+      <div class="pj-scroll"><table class="pj-table"><thead><tr><th>Mes</th><th>Jornadas necesarias</th><th>Días</th><th>Dotación</th><th>Francos</th><th>Feriados</th><th>Trabajan feriado</th><th>Jornadas disponibles</th><th>Aus. %</th><th>Aus. jornadas</th><th>Disponibilidad neta</th><th>Saldo mensual</th><th>FT necesarios</th></tr></thead><tbody id="pj-rows"></tbody><tfoot id="pj-totals"></tfoot></table></div>
+      <p class="footer-note">Disponibilidad neta = jornadas disponibles menos ausentismo. Saldo = disponibilidad neta menos jornadas necesarias.</p>
+    </section>
+    <section class="panel"><div class="panel-head"><div><h2>Feriados nacionales 2027</h2><p class="help">Calendario base suministrado para la planificación; no incluye eventuales días turísticos adicionales. El traslado de noviembre está pendiente en la referencia.</p></div><select id="pj-month" aria-label="Filtrar detalle por mes"><option value="0">Todo el año</option></select></div>
+      <div id="pj-month-summary" class="help" style="margin-bottom:12px"></div>
+      <div class="pj-scroll"><table><thead><tr><th>Fecha</th><th>Día</th><th>Feriado</th><th>Tipo</th></tr></thead><tbody id="pj-holidays"></tbody></table></div>
+      <p class="footer-note">Podés cambiar la cantidad de feriados de cada mes en la proyección para simular modificaciones del calendario. El listado conserva las fechas de referencia.</p>
+    </section>
+  </section>
+  <script>
+  (function(){
+    'use strict';
+    const root=document.getElementById('tab-pre-jornadas');
+    const by=id=>document.getElementById(id);
+    const months=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const holidayData=[["2027-01-01","Año Nuevo","Inamovible"],["2027-02-08","Carnaval","Inamovible"],["2027-02-09","Carnaval","Inamovible"],["2027-03-24","Memoria, Verdad y Justicia","Inamovible"],["2027-03-26","Viernes Santo","Inamovible"],["2027-04-02","Día de los Caídos en Malvinas","Inamovible"],["2027-05-01","Día del Trabajador","Inamovible"],["2027-05-25","Revolución de Mayo","Inamovible"],["2027-06-20","Día de la Bandera","Inamovible"],["2027-06-21","Martín Miguel de Güemes","Trasladado del 17/06"],["2027-07-09","Día de la Independencia","Inamovible"],["2027-08-16","José de San Martín","Trasladado del 17/08"],["2027-10-11","Respeto a la Diversidad Cultural","Trasladado del 12/10"],["2027-11-20","Soberanía Nacional","Traslado pendiente"],["2027-12-08","Inmaculada Concepción de María","Inamovible"],["2027-12-25","Navidad","Inamovible"]];
+    const initial=[{"need":2160,"dot":127,"off":6,"hol":1,"cover":40,"abs":2.3},{"need":2378,"dot":127,"off":6,"hol":2,"cover":40,"abs":2.3},{"need":3105,"dot":127,"off":6,"hol":2,"cover":40,"abs":2.3},{"need":3065,"dot":127,"off":6,"hol":1,"cover":40,"abs":2.3},{"need":3020,"dot":127,"off":6,"hol":2,"cover":40,"abs":2.3},{"need":3065,"dot":127,"off":6,"hol":2,"cover":40,"abs":2.3},{"need":2685,"dot":127,"off":6,"hol":1,"cover":40,"abs":2.3},{"need":3105,"dot":127,"off":6,"hol":1,"cover":40,"abs":2.3},{"need":3150,"dot":127,"off":6,"hol":0,"cover":40,"abs":2.3},{"need":3040,"dot":127,"off":6,"hol":1,"cover":40,"abs":2.3},{"need":3065,"dot":127,"off":6,"hol":1,"cover":40,"abs":2.3},{"need":2730,"dot":127,"off":6,"hol":2,"cover":40,"abs":2.3}];
+    const key='tsj_pre_jornadas_2027_v1';
+    const days=i=>new Date(2027,i+1,0).getDate();
+    const number=n=>new Intl.NumberFormat('es-AR').format(n);
+    const fresh=()=>initial.map(r=>({...r}));
+    const calc=(r,d)=>{const gross=r.dot*(d-r.off)-(r.dot-r.cover)*r.hol;const abs=Math.ceil(r.need*r.abs/100-1e-9);const net=gross-abs;const bal=net-r.need;return {gross,abs,net,bal,ft:Math.max(0,-bal)}};
+    const valid=(r,i)=>['need','dot','off','hol','cover'].every(k=>Number.isInteger(r[k])&&r[k]>=0)&&Number.isFinite(r.abs)&&r.abs>=0&&r.abs<=100&&r.off+r.hol<=days(i)&&r.cover<=r.dot;
+    let rows=fresh();
+    try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(Array.isArray(saved)&&saved.length===12&&saved.every(valid))rows=saved;}catch(e){}
+    const store=()=>{try{localStorage.setItem(key,JSON.stringify(rows));}catch(e){by('pj-error').textContent='No se pudo guardar en este navegador.';}};
+    const headers=['Mes','Jornadas necesarias','Días','Dotación','Francos','Feriados','Trabajan feriado','Jornadas disponibles','Aus. %','Aus. jornadas','Disponibilidad neta','Saldo mensual','FT necesarios'];
+    const values=(r,i)=>{const c=calc(r,days(i));return [months[i],r.need,days(i),r.dot,r.off,r.hol,r.cover,c.gross,r.abs,c.abs,c.net,c.bal,c.ft];};
+    const results=()=>rows.map(values);
+    const total=()=>{const a=results();return ['TOTAL',...headers.slice(1).map((_,i)=>[1,2,5,7,9,10,11,12].includes(i+1)?a.reduce((sum,r)=>sum+r[i+1],0):'')];};
+    const fmt=(n)=>typeof n==='number'?number(n):n;
+    const input=(r,i,k,label,step=1)=>'<input type="number" min="0" step="'+step+'" data-row="'+i+'" data-field="'+k+'" value="'+r[k]+'" aria-label="'+months[i]+' '+label+'">';
+    function draw(){
+      by('pj-rows').innerHTML=rows.map((r,i)=>'<tr><td><strong>'+months[i]+'</strong></td><td>'+input(r,i,'need','jornadas necesarias')+'</td><td class="num">'+days(i)+'</td><td>'+input(r,i,'dot','dotación')+'</td><td>'+input(r,i,'off','francos')+'</td><td>'+input(r,i,'hol','feriados')+'</td><td>'+input(r,i,'cover','trabajan feriado')+'</td><td class="num" data-out="gross"></td><td>'+input(r,i,'abs','ausentismo',0.1)+'</td><td class="num" data-out="abs"></td><td class="num" data-out="net"></td><td class="num" data-out="bal"></td><td class="num pj-ft" data-out="ft"></td></tr>').join('');
+      refresh();
+    }
+    function refresh(){
+      const a=results(),t=total();
+      by('pj-rows').querySelectorAll('tr').forEach((tr,i)=>{
+        const c=calc(rows[i],days(i));for(const k of Object.keys(c)){const el=tr.querySelector('[data-out="'+k+'"]');if(!el)continue;el.textContent=(k==='bal'&&c[k]>0?'+':'')+number(c[k]);if(k==='bal'){el.classList.toggle('pj-pos',c[k]>=0);el.classList.toggle('pj-neg',c[k]<0);}if(k==='ft')el.classList.toggle('pj-neg',c[k]>0);}
+      });
+      by('pj-totals').innerHTML='<tr class="total-row">'+t.map((x,i)=>'<td class="'+(i?'num':'')+'">'+fmt(x)+'</td>').join('')+'</tr>';
+      by('pj-kpis').innerHTML=[['Jornadas necesarias',t[1],'Plan de servicio',''],['Disponibilidad bruta',t[7],'Antes de ausentismo',''],['Ausentismo',t[9],'Jornadas descontadas',''],['Disponibilidad neta',t[10],'Luego de ausentismo',''],['Saldo anual',t[11],'No compensa FT mensuales',t[11]<0?'negative':'positive'],['FT necesarios',t[12],'Suma de déficits mensuales',t[12]>0?'negative':'positive']].map(x=>'<div class="card '+x[3]+'"><div class="label">'+x[0]+'</div><div class="value">'+number(x[1])+'</div><div class="hint">'+x[2]+'</div></div>').join('');
+      showHolidays();
+    }
+    function holidayRows(month){return holidayData.filter(h=>!month||Number(h[0].slice(5,7))===month).map(h=>{const dt=new Date(h[0]+'T12:00:00');return [dt.toLocaleDateString('es-AR'),dt.toLocaleDateString('es-AR',{weekday:'long'}),h[1],h[2]];});}
+    function showHolidays(){
+      const month=Number(by('pj-month').value), list=holidayRows(month);
+      by('pj-holidays').innerHTML=list.length?list.map(h=>'<tr>'+h.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="4">Sin feriados nacionales en el calendario base.</td></tr>';
+      const r=month?rows[month-1]:null;
+      by('pj-month-summary').textContent=r?months[month-1]+': '+r.hol+' feriado(s) simulados · '+(r.dot-r.cover)+' conductores no trabajan por feriado · '+number((r.dot-r.cover)*r.hol)+' jornadas descontadas por feriados.':'Calendario base: '+list.length+' feriados nacionales.';
+    }
+    function exportExcel(){
+      if(!window.XLSX){alert('No se pudo cargar el generador de Excel.');return;}
+      const wb=XLSX.utils.book_new(), sh=XLSX.utils.aoa_to_sheet([headers,...results(),total()]);
+      sh['!cols']=headers.map((_,i)=>({wch:i===0?16:18}));
+      XLSX.utils.book_append_sheet(wb,sh,'Pre Jornadas 2027');
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Fecha','Día','Feriado','Tipo'],...holidayRows(0)]),'Feriados 2027');
+      XLSX.writeFile(wb,'TSJ_Pre_Jornadas_2027.xlsx');
+    }
+    function exportPDF(){
+      if(!window.jspdf?.jsPDF){alert('No se pudo cargar el generador de PDF.');return;}
+      const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+      if(typeof doc.autoTable!=='function'){alert('No se pudo cargar la tabla PDF.');return;}
+      doc.setFontSize(17);doc.text('TSJ - Pre Jornadas 2027',12,15);
+      doc.setFontSize(9);doc.text('FT anuales: '+number(total()[12])+' | Suma de déficits mensuales',12,22);
+      doc.autoTable({startY:27,head:[headers],body:[...results(),total()].map(r=>r.map(fmt)),styles:{fontSize:7,cellPadding:2},headStyles:{fillColor:[36,36,39]}});
+      doc.addPage();doc.setFontSize(15);doc.text('Feriados nacionales 2027 - calendario base',12,15);
+      doc.autoTable({startY:22,head:[['Fecha','Día','Feriado','Tipo']],body:holidayRows(0),styles:{fontSize:9,cellPadding:2},headStyles:{fillColor:[36,36,39]}});
+      doc.save('TSJ_Pre_Jornadas_2027.pdf');
+    }
+    by('pj-month').innerHTML+='<option value="1">Enero</option>'+months.slice(1).map((m,i)=>'<option value="'+(i+2)+'">'+m+'</option>').join('');
+    root.addEventListener('input',e=>{
+      const el=e.target;if(!el.matches('[data-row][data-field]'))return;
+      const i=Number(el.dataset.row),k=el.dataset.field,v=el.valueAsNumber,candidate={...rows[i],[k]:v};
+      if(!valid(candidate,i)){el.setAttribute('aria-invalid','true');by('pj-error').textContent='Revisá '+months[i]+': valores no negativos, cobertura menor o igual a dotación, francos y feriados dentro del mes.';return;}
+      el.removeAttribute('aria-invalid');rows[i]=candidate;by('pj-error').textContent='';store();refresh();
+    });
+    root.addEventListener('change',e=>{const el=e.target;if(el.matches('[data-row][data-field]')&&el.getAttribute('aria-invalid')==='true'){el.value=rows[Number(el.dataset.row)][el.dataset.field];el.removeAttribute('aria-invalid');by('pj-error').textContent='Valor inválido: se conservó el último valor válido.';}if(el.id==='pj-month')showHolidays();});
+    root.addEventListener('click',e=>{
+      const action=e.target.closest('[data-pj]')?.dataset.pj;if(!action)return;
+      if(action==='apply'){const params={dot:by('pj-dot').valueAsNumber,off:by('pj-off').valueAsNumber,cover:by('pj-cover').valueAsNumber,abs:by('pj-abs').valueAsNumber};const next=rows.map(r=>({...r,...params}));if(!next.every(valid)){by('pj-error').textContent='Revisá los parámetros generales: cobertura no puede superar dotación, y francos más feriados no pueden superar los días del mes.';return;}rows=next;by('pj-error').textContent='';store();draw();}
+      if(action==='reset'&&confirm('¿Restablecer la proyección original 2027?')){rows=fresh();by('pj-dot').value=127;by('pj-off').value=6;by('pj-cover').value=40;by('pj-abs').value=2.3;by('pj-error').textContent='';store();draw();}
+      if(action==='xlsx')exportExcel();if(action==='pdf')exportPDF();
+    });
+    draw();
+  })();
+  </script>
   <section class="service-tab-panel" id="tab-presupuesto-km">
     <div class="km-budget">
       <div class="km-budget-head">
         <div>
-          <h2>Presupuesto KM</h2>
+          <h2>Pre KM</h2>
           <p>Presupuesto mensual por línea / ramal, kilómetros productivos, improductivos y modelo de servicio.</p>
         </div>
         <div class="km-budget-actions">
@@ -4172,7 +4296,7 @@ function restoreServiceTab(){
   }
   let saved='';
   try{saved=sessionStorage.getItem('tsj_plan_servicio_tab')||''}catch(e){}
-  const allowed=['plan-diario','plan-mensual','presupuesto-conduccion','presupuesto-km','facturas-area','calendario-inspector'];
+  const allowed=['plan-diario','plan-mensual','presupuesto-conduccion','pre-jornadas','presupuesto-km','facturas-area','calendario-inspector'];
   showServiceTab(allowed.includes(saved)?saved:'plan-diario');
 }
 
