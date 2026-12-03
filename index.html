@@ -2250,7 +2250,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
     </div>
   </section>
 
-  <section class="service-tab-panel" id="tab-dj"><div class="dj"><div class="dj-head"><div><h2>DJ</h2><p>Informes diarios desde Drive. Se muestra primero el PDF de ayer.</p></div><div class="dj-actions"><button class="btn ghost" type="button" onclick="loadDj(true)">Actualizar</button><a class="btn ghost" href="https://drive.google.com/drive/folders/1L5SzbyJuHCY8C2fxqX5nic0Bwl9o-qby" target="_blank" rel="noopener">Abrir Drive</a></div></div><div id="djContent" class="dj-empty">Cargando PDFs de DJ…</div></div></section>
+  <section class="service-tab-panel" id="tab-dj"><div class="dj"><div class="dj-head"><div><h2>DJ</h2><p>Informes diarios desde Drive. Se muestra primero el PDF de ayer.</p></div><div class="dj-actions"><button class="btn ghost" type="button" onclick="loadDj(true)">Actualizar</button><a class="btn ghost" href="https://drive.google.com/drive/folders/1L5SzbyJuHCY8C2fxqX5nic0Bwl9o-qby" target="_blank" rel="noopener">Abrir Drive</a></div></div><p id="djCopyStatus" class="dj-note" role="status" aria-live="polite"></p><div id="djContent" class="dj-empty">Cargando PDFs de DJ…</div></div></section>
 </main>
 <script>
 
@@ -4812,7 +4812,30 @@ function djEsc(v){return String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&
 function djDate(f){const m=String(f.name||'').match(/(\d{1,2})[.\-\/](\d{1,2})/);return m?new Date(new Date().getFullYear(),Number(m[2])-1,Number(m[1])):new Date(0);}
 function djOpen(f){return 'https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view';}
 function djDownload(f){return 'https://drive.usercontent.google.com/download?id='+encodeURIComponent(f.id)+'&export=download&confirm=t';}
-function djActions(f){return '<div class="dj-btns"><a class="btn ghost" target="_blank" rel="noopener" href="'+djOpen(f)+'">Abrir</a><a class="btn ghost" target="_blank" rel="noopener" href="'+djDownload(f)+'">Descargar PDF</a><a class="btn ghost" target="_blank" rel="noopener" href="https://web.whatsapp.com/">WhatsApp</a></div>';}
+function djActions(f){return '<div class="dj-btns"><a class="btn ghost" target="_blank" rel="noopener" href="'+djOpen(f)+'">Abrir</a><a class="btn ghost" target="_blank" rel="noopener" href="'+djDownload(f)+'">Descargar PDF</a><button class="btn ghost" type="button" onclick="djCopyPdf(\''+f.id+'\')">Copiar PDF</button><a class="btn ghost" target="_blank" rel="noopener" href="https://web.whatsapp.com/">WhatsApp</a></div>';}
+async function djCopyPdf(id){
+ const file=(djData?.months||[]).flatMap(m=>m.files||[]).find(f=>f.id===id);
+ if(!file)return;
+ const status=document.getElementById('djCopyStatus');
+ const say=message=>{if(status)status.textContent=message};
+ if(!window.isSecureContext||!navigator.clipboard?.write||!window.ClipboardItem||(ClipboardItem.supports&&!ClipboardItem.supports('application/pdf'))){
+  say('Este navegador no admite copiar el PDF como archivo. Descargalo y copialo desde Descargas para pegarlo en WhatsApp.');
+  return;
+ }
+ try{
+  say('Intentando copiar el PDF…');
+  const pdf=fetch(djDownload(file),{credentials:'include'}).then(async response=>{
+   if(!response.ok)throw Error('download failed');
+   const blob=await response.blob();
+   if(blob.type!=='application/pdf')throw Error('not a PDF');
+   return blob;
+  });
+  await navigator.clipboard.write([new ClipboardItem({'application/pdf':pdf})]);
+  say('PDF copiado. Abrí WhatsApp y probá pegarlo con Ctrl+V; WhatsApp puede no admitir este formato.');
+ }catch(error){
+  say('No se pudo copiar el archivo automáticamente. Descargalo y copialo desde Descargas para pegarlo en WhatsApp.');
+ }
+}
 function renderDj(){const root=document.getElementById('djContent');if(!root)return;const files=(djData.months||[]).flatMap(m=>(m.files||[]).map(f=>({...f,month:m.name}))).sort((a,b)=>djDate(b)-djDate(a));if(!files.length){root.textContent='No hay PDFs disponibles.';return;}const now=new Date(),y=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1),key=d=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),featured=files.find(f=>key(djDate(f))===key(y))||files[0],current=files.filter(f=>djDate(f).getMonth()===now.getMonth()&&djDate(f).getFullYear()===now.getFullYear());root.className='';root.innerHTML='<div class="dj-feature"><div class="dj-viewer"><iframe title="Vista previa" src="https://drive.google.com/file/d/'+featured.id+'/preview"></iframe></div><aside class="panel dj-file"><span class="badge">PDF destacado</span><h3>'+djEsc(featured.name)+'</h3><p class="dj-note">PDF de ayer, o el más reciente disponible.</p>'+djActions(featured)+'</aside></div><section><div class="panel-head"><div><h2>Acumulado del mes actual</h2><p class="help">Descargá el PDF, copialo desde Descargas y pegalo con Ctrl+V en el chat de WhatsApp. También podés adjuntarlo con el clip.</p></div></div><div class="dj-thumbs">'+current.map(f=>'<article class="dj-thumb"><b>'+djEsc(f.name)+'</b>'+djActions(f)+'</article>').join('')+'</div></section><section><div class="panel-head"><div><h2>Histórico por mes</h2><p class="help">PDFs diarios guardados en Drive.</p></div></div><div class="dj-history">'+djData.months.map((m,i)=>'<details class="dj-month" '+(i<2?'open':'')+'><summary><span>'+djEsc(m.name)+'</span><span>'+m.files.length+' PDFs</span></summary><div class="dj-month-grid">'+m.files.sort((a,b)=>djDate(b)-djDate(a)).map(f=>'<article class="dj-row"><b>'+djEsc(f.name)+'</b>'+djActions(f)+'</article>').join('')+'</div></details>').join('')+'</div></section><p class="dj-note">Índice actualizado: '+new Date(djData.updatedAt).toLocaleString('es-AR')+'.</p>';}
 async function loadDj(force=false){if(djLoading&&!force)return djLoading;djLoading=(async()=>{const root=document.getElementById('djContent');try{const r=await fetch(DJ_DATA_URL+'?_='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error();djData=await r.json();renderDj()}catch(e){root.innerHTML='No se pudo cargar el índice. <a target="_blank" href="https://drive.google.com/drive/folders/1L5SzbyJuHCY8C2fxqX5nic0Bwl9o-qby">Abrir Drive</a>'}finally{djLoading=null}})();return djLoading;}
 
