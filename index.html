@@ -4863,7 +4863,7 @@ function trafficRenderMonth(){
  const month=trafficCurrentMonth(),root=document.getElementById('traffic-month-view');if(!root)return;
  const items=trafficRead().months[month]||[],p=month.split('-').map(Number),count=new Date(p[0],p[1],0).getDate();
  const title=new Date(p[0],p[1]-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'}).toUpperCase();
- let out='<div class="tc-roster-wrap"><table class="tc-roster"><thead><tr><th class="tc-roster-title" colspan="'+(count+1)+'">CALENDARIO '+trafficHtml(title)+'</th></tr><tr><th class="tc-roster-name">NOMBRE</th>';
+ let out='<div class="tc-roster-wrap"><table class="tc-roster"><colgroup><col style="width:130px">'+Array(count).fill('<col>').join('')+'</colgroup><thead><tr><th class="tc-roster-title" colspan="'+(count+1)+'">CALENDARIO '+trafficHtml(title)+'</th></tr><tr><th class="tc-roster-name">NOMBRE</th>';
  for(let n=1;n<=count;n++){const wd=new Date(p[0],p[1]-1,n).getDay(),label=['D','L','M','M','J','V','S'][wd],fest=wd===0||wd===6||(month==='2026-12'&&(n===24||n===25||n===31));out+='<th class="'+(fest?'tc-weekend':'')+'">'+label+'<br>'+n+'</th>'}
  out+='</tr></thead><tbody>';
  items.forEach((person,i)=>{const band=['admin','planning','planning','green','green','green','orange','orange','orange'][i%9];out+='<tr><th class="tc-roster-name tc-band-'+band+'"><input aria-label="Nombre" value="'+trafficHtml(person.name||'')+'" onchange="trafficChangePerson('+i+',this.value);trafficRenderQuick()"><button class="tc-remove" type="button" aria-label="Quitar persona" title="Quitar persona" onclick="trafficRemovePerson('+i+')">×</button></th>';
