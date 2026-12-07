@@ -4851,12 +4851,12 @@ function trafficRenderQuick(){
  const root=document.getElementById('traffic-quick');if(!root)return;
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
  const get=k=>Number(parts.find(p=>p.type===k).value),base=new Date(Date.UTC(get('year'),get('month')-1,get('day'))),data=trafficRead();
- const order=['P TM','G TM','TM','TT','AD/G','P TT','G TT','P JR'],work=new Set(order);
+ const order=['P TM','G TM','TM','AD/G','P TT','G TT','TT','P JR'],work=new Set(order);
  root.innerHTML=[0,1].map(offset=>{
   const date=new Date(base.getTime()+offset*86400000),period=date.getUTCFullYear()+'-'+String(date.getUTCMonth()+1).padStart(2,'0'),day=date.getUTCDate(),rows=data.months[period],label=(offset?'Mañana':'Hoy')+' · '+String(day).padStart(2,'0')+'/'+String(date.getUTCMonth()+1).padStart(2,'0');
   if(!Array.isArray(rows)||!rows.length)return '<div class="tc-quick-card"><h3>'+label+'</h3><p class="tc-quick-note">Sin calendario cargado para esta fecha.</p></div>';
   const unknown=rows.filter(p=>{const v=String(p.days?.[day]||'').trim().toUpperCase();return !v||(!work.has(v)&&v!=='F'&&v!=='V')});
-  const groups=order.map(code=>{const people=rows.filter(p=>String(p.days?.[day]||'').trim().toUpperCase()===code);return '<div class="tc-role"><div class="tc-role-title">'+trafficHtml(code)+'</div>'+(people.length?people.map(p=>'<span class="tc-quick-person">'+trafficHtml(p.name||'Sin nombre')+'</span>').join(''):'<span class="tc-role-empty">—</span>')+'</div>'}).join('');
+  const groups=order.map(code=>{const people=rows.filter(p=>String(p.days?.[day]||'').trim().toUpperCase()===code);if(!people.length)return '';return '<div class="tc-role"><div class="tc-role-title">'+trafficHtml(code)+'</div>'+(people.length?people.map(p=>'<span class="tc-quick-person">'+trafficHtml(p.name||'Sin nombre')+'</span>').join(''):'<span class="tc-role-empty">—</span>')+'</div>'}).join('');
   return '<div class="tc-quick-card"><h3>'+label+'</h3><div class="tc-role-grid">'+groups+'</div>'+(unknown.length?'<p class="tc-quick-note">'+unknown.length+' turno(s) sin identificar; revisá la grilla.</p>':'')+'</div>';
  }).join('');
 }
