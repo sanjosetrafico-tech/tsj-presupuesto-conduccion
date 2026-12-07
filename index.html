@@ -1959,7 +1959,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
           </label>
           <div class="km-formula">
             <b>Cálculo mensual</b>
-            <span>KM diario Hábil × jornadas + KM diario Sábado × jornadas + KM diario Domingo × jornadas</span>
+            <span>KM diario Hábil × jornadas + KM diario Hábil receso × jornadas + KM diario Sábado × jornadas + KM diario Domingo × jornadas</span>
           </div>
         </div>
       </section>
@@ -2322,7 +2322,7 @@ function loadKmBudget(period){
   renderKmBudget(); renderKmSavedMonths();
 }
 function kmInputInt(i,k,v,cls=''){return `<input class="${cls}" type="number" step="1" min="0" value="${kmI(v)}" oninput="kmBudgetRows[${i}].${k}=kmI(this.value);updateKmBudget();markKmDirty()">`}
-function kmInputDec(i,k,v,cls=''){return `<input class="${cls}" type="number" step="0.01" min="0" value="${kmN(v).toFixed(2)}" oninput="kmBudgetRows[${i}].${k}=kmN(this.value);updateKmBudget();markKmDirty()" onblur="this.value=kmN(this.value).toFixed(2)">`}
+function kmInputDec(i,k,v,cls=''){const n=kmN(v),digits=Math.abs(n*100-Math.round(n*100))>1e-7?3:2;return `<input class="${cls}" type="number" step="0.001" min="0" value="${n.toFixed(digits)}" oninput="kmBudgetRows[${i}].${k}=kmN(this.value);updateKmBudget();markKmDirty()" onblur="this.value=kmN(this.value).toFixed(Math.abs(kmN(this.value)*100-Math.round(kmN(this.value)*100))>1e-7?3:2)">`}
 function setKmLineName(i,value,source){
   if(!kmBudgetRows[i])return;
   kmBudgetRows[i].line=value;
@@ -4930,7 +4930,7 @@ let kmRecesoRows=[];
 const kmOriginalLoad=loadKmBudget,kmOriginalUpdate=updateKmBudget,kmOriginalSave=saveKmBudget;
 function kmPreset(period){return period==='2026-12'?{rows:KM_SOURCE_DIC,recesoRows:KM_SOURCE_RECESO,days:{hab:13,receso:8,sab:4,dom:6}}:period==='2027-01'?{rows:KM_SOURCE_RECESO,recesoRows:[],days:{hab:20,receso:0,sab:5,dom:6}}:null}
 function kmDisplayReceso(period){const visible=period==='2026-12';['km-receso-days-label','km-receso-card','km-receso-section'].forEach(id=>{document.getElementById(id).hidden=!visible});document.getElementById('km-source-button').hidden=!kmPreset(period)}
-function kmDrawReceso(){const body=document.getElementById('km-receso-body');if(!body)return;const fields=['qHab','flotaGas','flotaGnc','ida','vta','tome','deje','gncTome','gncDeje'];body.innerHTML=kmRecesoRows.map((r,i)=>'<tr><td>'+esc(r.line)+'</td>'+fields.map((k,n)=>'<td><input type="number" min="0" step="'+(n<3?'1':'0.01')+'" value="'+kmN(r[k])+'" oninput="kmRecesoRows['+i+'].'+k+'=kmN(this.value);updateKmBudget();markKmDirty()"></td>').join('')+'</tr>').join('')}
+function kmDrawReceso(){const body=document.getElementById('km-receso-body');if(!body)return;const fields=['qHab','flotaGas','flotaGnc','ida','vta','tome','deje','gncTome','gncDeje'];body.innerHTML=kmRecesoRows.map((r,i)=>'<tr><td>'+esc(r.line)+'</td>'+fields.map((k,n)=>'<td><input type="number" min="0" step="'+(n<3?'1':'0.001')+'" value="'+kmN(r[k])+'" oninput="kmRecesoRows['+i+'].'+k+'=kmN(this.value);updateKmBudget();markKmDirty()"></td>').join('')+'</tr>').join('')}
 loadKmBudget=function(period){
  const input=document.getElementById('kmPeriod'),p=period||input.value||'2026-11',preset=kmPreset(p),stored=getKmBudgets()[p];
  kmRecesoRows=[];document.getElementById('km-receso-days').value=0;
@@ -4963,6 +4963,19 @@ saveKmBudget=function(){
  const p=document.getElementById('kmPeriod')?.value;if(!p)return;
  const all=getKmBudgets();all[p]={period:p,version:5,rows:kmClone(kmBudgetRows),recesoRows:kmClone(kmRecesoRows),days:{hab:kmI(document.getElementById('kmDaysHab').value),receso:p==='2026-12'?kmI(document.getElementById('km-receso-days').value):0,sab:kmI(document.getElementById('kmDaysSab').value),dom:kmI(document.getElementById('kmDaysDom').value)},updatedAt:new Date().toISOString()};
  setKmBudgets(all);setKmState('Guardado '+new Date(all[p].updatedAt).toLocaleString('es-AR'));renderKmSavedMonths();
+};
+
+
+const kmLegacyCreateNext=createNextKmBudget,kmLegacyCopyPrevious=copyPreviousKmBudget;
+createNextKmBudget=function(){
+ const current=document.getElementById('kmPeriod')?.value||'2026-11',next=shiftMonthKey(current,1);
+ if(kmPreset(next)){loadKmBudget(next);return}
+ kmRecesoRows=[];document.getElementById('km-receso-days').value=0;kmLegacyCreateNext();kmDisplayReceso(next);
+};
+copyPreviousKmBudget=function(){
+ const current=document.getElementById('kmPeriod')?.value||'2026-11',previous=shiftMonthKey(current,-1),saved=getKmBudgets()[previous];
+ if(!saved){kmLegacyCopyPrevious();return}
+ kmLegacyCopyPrevious();kmRecesoRows=current==='2026-12'?kmClone(saved.recesoRows||[]):[];document.getElementById('km-receso-days').value=current==='2026-12'?(saved.days?.receso||0):0;kmDrawReceso();updateKmBudget();
 };
 
 </script>
