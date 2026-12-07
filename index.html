@@ -1559,7 +1559,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-<style>#km-receso-days-label[hidden],#km-receso-card[hidden],#km-receso-section[hidden],#km-source-button[hidden]{display:none!important}</style>
+<style>#km-receso-days-label[hidden],#km-receso-card[hidden],#km-receso-section[hidden]{display:none!important}</style>
 <style>
 #tab-presupuesto-km .km-jornadas-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 #tab-presupuesto-km .km-jornadas-grid:has(#km-receso-days-label:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))!important}
@@ -1932,7 +1932,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
           <button class="btn ghost km-nav-btn" type="button" onclick="moveKmPeriod(1)">›</button>
           <button class="btn ghost" type="button" onclick="copyPreviousKmBudget()">Copiar mes anterior</button>
           <button class="btn soft" type="button" onclick="createNextKmBudget()">+ Crear mes siguiente</button>
-          <button class="btn ghost" type="button" onclick="loadKmBudget('2026-12')">Diciembre</button><button class="btn ghost" type="button" onclick="loadKmBudget('2027-01')">Enero</button><button id="km-source-button" class="btn ghost" type="button" onclick="kmUseNewSource()" hidden>Cargar base 26/11</button><button class="btn primary" type="button" onclick="saveKmBudget()">Guardar presupuesto</button>
+          <button class="btn primary" type="button" onclick="saveKmBudget()">Guardar presupuesto</button>
         </div>
       </div>
 
@@ -4936,7 +4936,7 @@ const KM_SOURCE_RECESO=[{"line":"A","ida":13.76,"vta":13.4,"tome":7.1,"deje":7.4
 let kmRecesoRows=[];
 const kmOriginalLoad=loadKmBudget,kmOriginalUpdate=updateKmBudget,kmOriginalSave=saveKmBudget;
 function kmPreset(period){return period==='2026-12'?{rows:KM_SOURCE_DIC,recesoRows:KM_SOURCE_RECESO,days:{hab:13,receso:8,sab:4,dom:6}}:period==='2027-01'?{rows:KM_SOURCE_RECESO,recesoRows:[],days:{hab:20,receso:0,sab:5,dom:6}}:null}
-function kmDisplayReceso(period){document.getElementById('km-habil-label').textContent=period==='2027-01'?'Hábil receso':period==='2026-12'?'Hábil lectivo':'Hábil';document.getElementById('km-habil-model-label').textContent='KM modelo · '+(period==='2027-01'?'Hábil receso':period==='2026-12'?'Hábil lectivo':'Hábil');const visible=period==='2026-12';['km-receso-days-label','km-receso-card','km-receso-section'].forEach(id=>{document.getElementById(id).hidden=!visible});document.getElementById('km-source-button').hidden=!kmPreset(period)}
+function kmDisplayReceso(period){document.getElementById('km-habil-label').textContent=period==='2027-01'?'Hábil receso':period==='2026-12'?'Hábil lectivo':'Hábil';document.getElementById('km-habil-model-label').textContent='KM modelo · '+(period==='2027-01'?'Hábil receso':period==='2026-12'?'Hábil lectivo':'Hábil');const visible=period==='2026-12';['km-receso-days-label','km-receso-card','km-receso-section'].forEach(id=>{document.getElementById(id).hidden=!visible});}
 function kmDrawReceso(){const body=document.getElementById('km-receso-body');if(!body)return;const fields=['qHab','flotaGas','flotaGnc','ida','vta','tome','deje','gncTome','gncDeje'];body.innerHTML=kmRecesoRows.map((r,i)=>'<tr><td>'+esc(r.line)+'</td>'+fields.map((k,n)=>'<td><input type="number" min="0" step="'+(n<3?'1':'0.001')+'" value="'+kmN(r[k])+'" oninput="kmRecesoRows['+i+'].'+k+'=kmN(this.value);updateKmBudget();markKmDirty()"></td>').join('')+'</tr>').join('')}
 loadKmBudget=function(period){
  const input=document.getElementById('kmPeriod'),p=period||input.value||'2026-11',preset=kmPreset(p),stored=getKmBudgets()[p];
@@ -4945,7 +4945,7 @@ loadKmBudget=function(period){
  input.value=p;const saved=stored&&Array.isArray(stored.rows),source=saved?stored:preset;
  kmBudgetRows=kmClone(source.rows);kmRecesoRows=kmClone(source.recesoRows||[]);const d=source.days||{};
  document.getElementById('kmDaysHab').value=d.hab??0;document.getElementById('kmDaysSab').value=d.sab??0;document.getElementById('kmDaysDom').value=d.dom??0;document.getElementById('km-receso-days').value=d.receso??0;
- kmDisplayReceso(p);kmDrawReceso();renderKmBudget();renderKmSavedMonths();setKmState(saved?'Versión guardada · para ver la nueva base elegí «Cargar base 26/11»':'Base de archivos 26/11 · sin guardar');
+ kmDisplayReceso(p);kmDrawReceso();renderKmBudget();renderKmSavedMonths();setKmState(saved?'Versión guardada':'Base de archivos 26/11 · sin guardar');
 };
 function kmUseNewSource(){
  const p=document.getElementById('kmPeriod').value,source=kmPreset(p);if(!source)return;
