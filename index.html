@@ -1990,7 +1990,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
         const save=tr.querySelector('.pj-save');save.hidden=!dirty(i);save.disabled=!!tr.querySelector('[aria-invalid="true"]');
       });
       by('pj-totals').innerHTML='<tr class="total-row">'+t.map((x,i)=>'<td class="'+(i?'num':'')+'">'+fmt(x)+'</td>').join('')+'<td></td></tr>';
-      by('pj-kpis').innerHTML=[['Jornadas necesarias',t[1],'Plan de servicio',''],['Disponibilidad bruta',t[7],'Antes de ausentismo',''],['Ausentismo',t[9],'Jornadas descontadas',''],['Disponibilidad neta',t[10],'Luego de ausentismo',''],['Saldo anual',t[11],'No compensa FT mensuales',t[11]<0?'negative':'positive'],['FT necesarios',t[12],'Suma de déficits mensuales',t[12]>0?'negative':'positive']].map(x=>'<div class="card '+x[3]+'"><div class="label">'+x[0]+'</div><div class="value">'+number(x[1])+'</div><div class="hint">'+x[2]+'</div></div>').join('');
+      by('pj-kpis').innerHTML=[['Jornadas necesarias',t[1],'Plan de servicio',''],['Disponibilidad bruta',t[7],'Antes de ausentismo',''],['Ausentismo',t[9],'Jornadas descontadas',''],['Disponibilidad neta',t[10],'Luego de ausentismo',''],['FT necesarios',t[12],'Suma de déficits mensuales',t[12]>0?'negative':'positive']].map(x=>'<div class="card '+x[3]+'"><div class="label">'+x[0]+'</div><div class="value">'+number(x[1])+'</div><div class="hint">'+x[2]+'</div></div>').join('');
       showHolidays();
     }
     function holidayRows(month){return holidayData.filter(h=>!month||Number(h[0].slice(5,7))===month).map(h=>{const dt=new Date(h[0]+'T12:00:00');return [dt.toLocaleDateString('es-AR'),dt.toLocaleDateString('es-AR',{weekday:'long'}),h[1],h[2]];});}
