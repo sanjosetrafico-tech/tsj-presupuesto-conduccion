@@ -2256,6 +2256,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 .traffic-calendar .tc-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.traffic-calendar .tc-quick-card{border:1px solid #e7e1e4;border-radius:10px;padding:12px;background:#fbfafb}.traffic-calendar .tc-quick-card h3{margin:0 0 8px;font-size:14px}.traffic-calendar .tc-quick-list{display:flex;flex-wrap:wrap;gap:5px}.traffic-calendar .tc-quick-person{font-size:11px;padding:4px 7px;border-radius:6px;background:#e5f5ef;color:#146b51}.traffic-calendar .tc-quick-note{font-size:11px;color:#6b6268;margin:6px 0 0}
 .traffic-calendar .tc-roster-wrap{overflow-x:auto}.traffic-calendar .tc-roster{width:100%!important;min-width:0!important;table-layout:fixed!important}.traffic-calendar .tc-roster th,.traffic-calendar .tc-roster td{min-width:0!important;padding:0!important}.traffic-calendar .tc-roster thead th{min-width:0!important;font-size:clamp(8px,.62vw,11px)!important}.traffic-calendar .tc-roster .tc-roster-name{min-width:0!important;width:125px!important}.traffic-calendar .tc-roster input{width:100%!important;min-width:0!important;padding:3px 0!important;height:36px!important;font-size:clamp(7px,.60vw,10px)!important}.traffic-calendar .tc-roster .tc-roster-name input{width:calc(100% - 18px)!important;text-align:left;padding-left:5px!important}.traffic-calendar .tc-remove{background:none;border:0;color:#fff;cursor:pointer;padding:1px;font-size:12px}.traffic-calendar .tc-roster .tc-code-other{color:#292329}.traffic-calendar .tc-code-vacation{background:#d6c4fa;color:#67408f}@media(max-width:700px){.traffic-calendar .tc-quick{grid-template-columns:1fr}.traffic-calendar .tc-roster{min-width:920px!important}}
 
+.traffic-calendar .tc-role-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.traffic-calendar .tc-role{min-width:0;border:1px solid #e9e3e6;background:#fff;border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px}.traffic-calendar .tc-role-title{font-size:10px;font-weight:900;color:#514b50}.traffic-calendar .tc-role .tc-quick-person{display:block;overflow-wrap:anywhere;line-height:1.25}.traffic-calendar .tc-role-empty{color:#aaa;font-size:11px}@media(max-width:500px){.traffic-calendar .tc-role-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div class="traffic-calendar">
  <div class="budget-context"><div><h2>Calendario Tráfico</h2><p>Turnos mensuales y vacaciones.</p></div></div>
@@ -4850,13 +4851,13 @@ function trafficRenderQuick(){
  const root=document.getElementById('traffic-quick');if(!root)return;
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
  const get=k=>Number(parts.find(p=>p.type===k).value),base=new Date(Date.UTC(get('year'),get('month')-1,get('day'))),data=trafficRead();
- const work=new Set(['TM','TT','G TM','G TT','P TM','P TT','P JR','AD/G']);
+ const order=['P TM','G TM','TM','TT','AD/G','P TT','G TT','P JR'],work=new Set(order);
  root.innerHTML=[0,1].map(offset=>{
   const date=new Date(base.getTime()+offset*86400000),period=date.getUTCFullYear()+'-'+String(date.getUTCMonth()+1).padStart(2,'0'),day=date.getUTCDate(),rows=data.months[period],label=(offset?'Mañana':'Hoy')+' · '+String(day).padStart(2,'0')+'/'+String(date.getUTCMonth()+1).padStart(2,'0');
   if(!Array.isArray(rows)||!rows.length)return '<div class="tc-quick-card"><h3>'+label+'</h3><p class="tc-quick-note">Sin calendario cargado para esta fecha.</p></div>';
-  const present=rows.filter(p=>work.has(String(p.days?.[day]||'').trim().toUpperCase())),unknown=rows.filter(p=>{const v=String(p.days?.[day]||'').trim().toUpperCase();return !v||(!work.has(v)&&v!=='F'&&v!=='V')});
-  const list=present.length?present.map(p=>'<span class="tc-quick-person">'+trafficHtml(p.name||'Sin nombre')+' · '+trafficHtml(p.days[day])+'</span>').join(''):'<span class="tc-quick-note">No hay turnos de trabajo indicados.</span>';
-  return '<div class="tc-quick-card"><h3>'+label+'</h3><div class="tc-quick-list">'+list+'</div>'+(unknown.length?'<p class="tc-quick-note">'+unknown.length+' turno(s) sin identificar; revisá la grilla.</p>':'')+'</div>';
+  const unknown=rows.filter(p=>{const v=String(p.days?.[day]||'').trim().toUpperCase();return !v||(!work.has(v)&&v!=='F'&&v!=='V')});
+  const groups=order.map(code=>{const people=rows.filter(p=>String(p.days?.[day]||'').trim().toUpperCase()===code);return '<div class="tc-role"><div class="tc-role-title">'+trafficHtml(code)+'</div>'+(people.length?people.map(p=>'<span class="tc-quick-person">'+trafficHtml(p.name||'Sin nombre')+'</span>').join(''):'<span class="tc-role-empty">—</span>')+'</div>'}).join('');
+  return '<div class="tc-quick-card"><h3>'+label+'</h3><div class="tc-role-grid">'+groups+'</div>'+(unknown.length?'<p class="tc-quick-note">'+unknown.length+' turno(s) sin identificar; revisá la grilla.</p>':'')+'</div>';
  }).join('');
 }
 function trafficRenderMonth(){
