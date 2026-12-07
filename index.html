@@ -4851,7 +4851,7 @@ function trafficRenderQuick(){
  const root=document.getElementById('traffic-quick');if(!root)return;
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
  const get=k=>Number(parts.find(p=>p.type===k).value),base=new Date(Date.UTC(get('year'),get('month')-1,get('day'))),data=trafficRead();
- const order=['P TM','G TM','TM','AD/G','P TT','G TT','TT','P JR'],work=new Set(order);
+ const order=['P TM','G TM','TM','AD/G','TT','P TT','G TT','P JR'],work=new Set(order);
  root.innerHTML=[0,1].map(offset=>{
   const date=new Date(base.getTime()+offset*86400000),period=date.getUTCFullYear()+'-'+String(date.getUTCMonth()+1).padStart(2,'0'),day=date.getUTCDate(),rows=data.months[period],label=(offset?'Mañana':'Hoy')+' · '+String(day).padStart(2,'0')+'/'+String(date.getUTCMonth()+1).padStart(2,'0');
   if(!Array.isArray(rows)||!rows.length)return '<div class="tc-quick-card"><h3>'+label+'</h3><p class="tc-quick-note">Sin calendario cargado para esta fecha.</p></div>';
