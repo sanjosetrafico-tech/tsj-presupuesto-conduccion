@@ -2040,7 +2040,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
         </div>
       </section>
 
-      <section id="km-receso-section" class="panel km-section-panel" hidden><div class="panel-head"><div><h2>Modelo hábil receso</h2><p class="help">Valores del archivo de receso para las jornadas no lectivas de diciembre.</p></div></div><div class="km-table-wrap"><table class="km-base-table"><thead><tr><th>Línea</th><th>Vueltas</th><th>OIL</th><th>GNC</th><th>Ida</th><th>Vuelta</th><th>Tome OIL</th><th>Deje OIL</th><th>Tome GNC</th><th>Deje GNC</th></tr></thead><tbody id="km-receso-body"></tbody></table></div></section>
+      <section id="km-receso-section" class="panel km-section-panel" hidden><div class="panel-head"><div><h2>Modelo hábil receso</h2><p class="help">Base de receso del archivo 26/11; podés ajustar los valores para el mes seleccionado.</p></div></div><div class="km-table-wrap"><table class="km-base-table"><thead><tr><th>Línea</th><th>Vueltas</th><th>OIL</th><th>GNC</th><th>Ida</th><th>Vuelta</th><th>Tome OIL</th><th>Deje OIL</th><th>Tome GNC</th><th>Deje GNC</th></tr></thead><tbody id="km-receso-body"></tbody></table></div></section>
       <section class="panel km-section-panel">
         <div class="panel-head">
           <div>
@@ -4935,15 +4935,27 @@ const KM_SOURCE_DIC=[{"line":"A","ida":13.76,"vta":13.4,"tome":7.1,"deje":7.4,"g
 const KM_SOURCE_RECESO=[{"line":"A","ida":13.76,"vta":13.4,"tome":7.1,"deje":7.4,"gncTome":8.4,"gncDeje":8.6,"qHab":17,"flotaGas":0,"flotaGnc":2,"qSab":16,"flotaSab":2,"qDom":8,"flotaDom":1},{"line":"B","ida":16.1,"vta":16.4,"tome":6.52,"deje":6.5,"gncTome":0,"gncDeje":0,"qHab":16,"flotaGas":2,"flotaGnc":0,"qSab":16,"flotaSab":2,"qDom":8,"flotaDom":1},{"line":"C 1","ida":12.9,"vta":13.3,"tome":5.22,"deje":5.21,"gncTome":10.43,"gncDeje":12.02,"qHab":8,"flotaGas":0,"flotaGnc":1,"qSab":8,"flotaSab":1,"qDom":8,"flotaDom":1},{"line":"C 2","ida":20.3,"vta":20.7,"tome":5.2,"deje":5.2,"gncTome":10.43,"gncDeje":12.02,"qHab":8,"flotaGas":0,"flotaGnc":1,"qSab":8,"flotaSab":1,"qDom":0,"flotaDom":0},{"line":"D 1","ida":15.99,"vta":16.4,"tome":6.1,"deje":6.1,"gncTome":7.1,"gncDeje":6.2,"qHab":26,"flotaGas":1,"flotaGnc":3,"qSab":24,"flotaSab":3,"qDom":15,"flotaDom":2},{"line":"D 2","ida":17.14,"vta":17.13,"tome":6.1,"deje":6.1,"gncTome":7.1,"gncDeje":6.2,"qHab":22,"flotaGas":0,"flotaGnc":3,"qSab":0,"flotaSab":0,"qDom":0,"flotaDom":0},{"line":"E","ida":11.33,"vta":10.9,"tome":5,"deje":5.1,"gncTome":9.9,"gncDeje":10,"qHab":17,"flotaGas":1,"flotaGnc":1,"qSab":17,"flotaSab":2,"qDom":8,"flotaDom":1},{"line":"F 1","ida":14.18,"vta":12.9,"tome":6.41,"deje":6.48,"gncTome":7.8,"gncDeje":8.9,"qHab":34,"flotaGas":1,"flotaGnc":3,"qSab":17,"flotaSab":2,"qDom":16,"flotaDom":2},{"line":"F 2","ida":14.3,"vta":12.8,"tome":7.66,"deje":8.1,"gncTome":9.2,"gncDeje":10.6,"qHab":8,"flotaGas":0,"flotaGnc":1,"qSab":8,"flotaSab":1,"qDom":8,"flotaDom":1},{"line":"F 3","ida":14.9,"vta":12.9,"tome":6.4,"deje":6.5,"gncTome":9.2,"gncDeje":10.6,"qHab":8,"flotaGas":0,"flotaGnc":1,"qSab":0,"flotaSab":0,"qDom":0,"flotaDom":0},{"line":"G","ida":12.4,"vta":13.854,"tome":12.7,"deje":12.2,"gncTome":12.4,"gncDeje":12.2,"qHab":36,"flotaGas":1,"flotaGnc":3,"qSab":17,"flotaSab":2,"qDom":17,"flotaDom":2},{"line":"H 1","ida":8,"vta":7.7,"tome":5,"deje":5.13,"gncTome":9.9,"gncDeje":10,"qHab":22,"flotaGas":1,"flotaGnc":1,"qSab":21,"flotaSab":2,"qDom":10,"flotaDom":1},{"line":"H 2","ida":7.6,"vta":7.7,"tome":5,"deje":5.13,"gncTome":9.9,"gncDeje":10,"qHab":21,"flotaGas":1,"flotaGnc":1,"qSab":10,"flotaSab":1,"qDom":9,"flotaDom":1},{"line":"L 1","ida":15.1,"vta":14.4,"tome":10.6,"deje":10.8,"gncTome":10.7,"gncDeje":10.8,"qHab":22,"flotaGas":1,"flotaGnc":2,"qSab":16,"flotaSab":2,"qDom":16,"flotaDom":2},{"line":"L 2","ida":13.7,"vta":12.9,"tome":8.11,"deje":8.32,"gncTome":10.7,"gncDeje":10.8,"qHab":4,"flotaGas":0,"flotaGnc":1,"qSab":7,"flotaSab":1,"qDom":0,"flotaDom":0},{"line":"M","ida":14.4,"vta":13.2,"tome":5,"deje":5.1,"gncTome":9.9,"gncDeje":10,"qHab":17,"flotaGas":1,"flotaGnc":2,"qSab":17,"flotaSab":2,"qDom":8,"flotaDom":1},{"line":"P","ida":13.5,"vta":13.8,"tome":0.5,"deje":0.5,"gncTome":11.7,"gncDeje":11.9,"qHab":8,"flotaGas":1,"flotaGnc":0,"qSab":8,"flotaSab":1,"qDom":7,"flotaDom":1},{"line":"P 10","ida":13.3,"vta":13.4,"tome":0.5,"deje":0.5,"gncTome":0,"gncDeje":0,"qHab":8,"flotaGas":1,"flotaGnc":0,"qSab":7,"flotaSab":1,"qDom":8,"flotaDom":1},{"line":"R","ida":12.9,"vta":12.9,"tome":4.1,"deje":4.1,"gncTome":11.7,"gncDeje":11.9,"qHab":16,"flotaGas":1,"flotaGnc":1,"qSab":16,"flotaSab":2,"qDom":8,"flotaDom":1},{"line":"S","ida":12.9,"vta":13.1,"tome":0.5,"deje":0.5,"gncTome":0,"gncDeje":0,"qHab":16,"flotaGas":2,"flotaGnc":0,"qSab":16,"flotaSab":2,"qDom":8,"flotaDom":1}];
 let kmRecesoRows=[];
 const kmOriginalLoad=loadKmBudget,kmOriginalUpdate=updateKmBudget,kmOriginalSave=saveKmBudget;
-function kmPreset(period){return period==='2026-12'?{rows:KM_SOURCE_DIC,recesoRows:KM_SOURCE_RECESO,days:{hab:13,receso:8,sab:4,dom:6}}:period==='2027-01'?{rows:KM_SOURCE_RECESO,recesoRows:[],days:{hab:20,receso:0,sab:5,dom:6}}:null}
-function kmDisplayReceso(period){document.getElementById('km-habil-label').textContent=period==='2027-01'?'Hábil receso':period==='2026-12'?'Hábil lectivo':'Hábil';document.getElementById('km-habil-model-label').textContent='KM modelo · '+(period==='2027-01'?'Hábil receso':period==='2026-12'?'Hábil lectivo':'Hábil');const visible=period==='2026-12';['km-receso-days-label','km-receso-card','km-receso-section'].forEach(id=>{document.getElementById(id).hidden=!visible});}
+function kmLectivoFromReceso(rows){
+ return KM_SOURCE_DIC.map(base=>{const source=rows.find(r=>r.line===base.line);if(!source)return {...base};const out={...base};['ida','vta','tome','deje','qSab','flotaSab','qDom','flotaDom'].forEach(k=>{if(source[k]!==undefined)out[k]=source[k]});return out});
+}
+function kmPreset(period){return period==='2026-12'?{rows:KM_SOURCE_DIC,recesoRows:KM_SOURCE_RECESO,days:{hab:13,receso:8,sab:4,dom:6}}:period==='2027-01'?{rows:kmLectivoFromReceso(KM_SOURCE_RECESO),recesoRows:KM_SOURCE_RECESO,days:{hab:0,receso:20,sab:5,dom:6}}:null}
+function kmDisplayReceso(period){document.getElementById('km-habil-label').textContent='Hábil lectivo';document.getElementById('km-habil-model-label').textContent='KM modelo · Hábil lectivo';['km-receso-days-label','km-receso-card','km-receso-section'].forEach(id=>{document.getElementById(id).hidden=false});}
 function kmDrawReceso(){const body=document.getElementById('km-receso-body');if(!body)return;const fields=['qHab','flotaGas','flotaGnc','ida','vta','tome','deje','gncTome','gncDeje'];body.innerHTML=kmRecesoRows.map((r,i)=>'<tr><td>'+esc(r.line)+'</td>'+fields.map((k,n)=>'<td><input type="number" min="0" step="'+(n<3?'1':'0.001')+'" value="'+kmN(r[k])+'" oninput="kmRecesoRows['+i+'].'+k+'=kmN(this.value);updateKmBudget();markKmDirty()"></td>').join('')+'</tr>').join('')}
 loadKmBudget=function(period){
  const input=document.getElementById('kmPeriod'),p=period||input.value||'2026-11',preset=kmPreset(p),stored=getKmBudgets()[p];
- kmRecesoRows=[];document.getElementById('km-receso-days').value=0;
- if(!preset){kmOriginalLoad(p);kmDisplayReceso(p);return}
- input.value=p;const saved=stored&&Array.isArray(stored.rows),source=saved?stored:preset;
- kmBudgetRows=kmClone(source.rows);kmRecesoRows=kmClone(source.recesoRows||[]);const d=source.days||{};
+ kmRecesoRows=kmClone(KM_SOURCE_RECESO);document.getElementById('km-receso-days').value=0;
+ if(!preset){
+  kmOriginalLoad(p);
+  if(stored&&Array.isArray(stored.recesoRows)&&stored.recesoRows.length)kmRecesoRows=kmClone(stored.recesoRows);
+  document.getElementById('km-receso-days').value=stored?.days?.receso??0;
+  kmDisplayReceso(p);kmDrawReceso();updateKmBudget();return;
+ }
+ input.value=p;const saved=stored&&Array.isArray(stored.rows),source=saved?stored:preset,d={...(source.days||{})};
+ if(saved&&p==='2027-01'&&Number(source.version||0)<6&&!(source.recesoRows||[]).length){
+  kmRecesoRows=kmClone(source.rows);kmBudgetRows=kmLectivoFromReceso(source.rows);d.receso=d.hab??0;d.hab=0;
+ }else{
+  kmBudgetRows=kmClone(source.rows);kmRecesoRows=kmClone(source.recesoRows?.length?source.recesoRows:KM_SOURCE_RECESO);
+ }
  document.getElementById('kmDaysHab').value=d.hab??0;document.getElementById('kmDaysSab').value=d.sab??0;document.getElementById('kmDaysDom').value=d.dom??0;document.getElementById('km-receso-days').value=d.receso??0;
  kmDisplayReceso(p);kmDrawReceso();renderKmBudget();renderKmSavedMonths();setKmState(saved?'Versión guardada':'Base de archivos 26/11 · sin guardar');
 };
@@ -4956,7 +4968,7 @@ function kmUseNewSource(){
 }
 updateKmBudget=function(){
  kmOriginalUpdate();const d=document.getElementById('km-receso-days'),p=document.getElementById('kmPeriod');if(!d||!p)return;
- const count=p.value==='2026-12'?kmI(d.value):0;
+ const count=kmI(d.value);
  const extra=kmRecesoRows.reduce((a,r)=>{a.prod+=kmI(r.qHab)*(kmN(r.ida)+kmN(r.vta));a.impro+=kmI(r.flotaGas)*(kmN(r.tome)+kmN(r.deje))+kmI(r.flotaGnc)*(kmN(r.gncTome)+kmN(r.gncDeje));return a},{prod:0,impro:0});
  const hab=kmI(document.getElementById('kmDaysHab').value),sab=kmI(document.getElementById('kmDaysSab').value),dom=kmI(document.getElementById('kmDaysDom').value);
  let prod=0,impro=0;kmBudgetRows.forEach(r=>{prod+=(kmI(r.qHab)*hab+kmI(r.qSab)*sab+kmI(r.qDom)*dom)*(kmN(r.ida)+kmN(r.vta));impro+=hab*(kmI(r.flotaGas)*(kmN(r.tome)+kmN(r.deje))+kmI(r.flotaGnc)*(kmN(r.gncTome)+kmN(r.gncDeje)))+(kmI(r.flotaSab)*sab+kmI(r.flotaDom)*dom)*(kmN(r.tome)+kmN(r.deje))});
@@ -4968,7 +4980,7 @@ updateKmBudget=function(){
 };
 saveKmBudget=function(){
  const p=document.getElementById('kmPeriod')?.value;if(!p)return;
- const all=getKmBudgets();all[p]={period:p,version:5,rows:kmClone(kmBudgetRows),recesoRows:kmClone(kmRecesoRows),days:{hab:kmI(document.getElementById('kmDaysHab').value),receso:p==='2026-12'?kmI(document.getElementById('km-receso-days').value):0,sab:kmI(document.getElementById('kmDaysSab').value),dom:kmI(document.getElementById('kmDaysDom').value)},updatedAt:new Date().toISOString()};
+ const all=getKmBudgets();all[p]={period:p,version:6,rows:kmClone(kmBudgetRows),recesoRows:kmClone(kmRecesoRows),days:{hab:kmI(document.getElementById('kmDaysHab').value),receso:kmI(document.getElementById('km-receso-days').value),sab:kmI(document.getElementById('kmDaysSab').value),dom:kmI(document.getElementById('kmDaysDom').value)},updatedAt:new Date().toISOString()};
  setKmBudgets(all);setKmState('Guardado '+new Date(all[p].updatedAt).toLocaleString('es-AR'));renderKmSavedMonths();
 };
 
@@ -4977,12 +4989,12 @@ const kmLegacyCreateNext=createNextKmBudget,kmLegacyCopyPrevious=copyPreviousKmB
 createNextKmBudget=function(){
  const current=document.getElementById('kmPeriod')?.value||'2026-11',next=shiftMonthKey(current,1);
  if(kmPreset(next)){loadKmBudget(next);return}
- kmRecesoRows=[];document.getElementById('km-receso-days').value=0;kmLegacyCreateNext();kmDisplayReceso(next);
+ kmRecesoRows=kmClone(KM_SOURCE_RECESO);document.getElementById('km-receso-days').value=0;kmLegacyCreateNext();kmDisplayReceso(next);kmDrawReceso();updateKmBudget();
 };
 copyPreviousKmBudget=function(){
  const current=document.getElementById('kmPeriod')?.value||'2026-11',previous=shiftMonthKey(current,-1),saved=getKmBudgets()[previous];
  if(!saved){kmLegacyCopyPrevious();return}
- kmLegacyCopyPrevious();kmRecesoRows=current==='2026-12'?kmClone(saved.recesoRows||[]):[];document.getElementById('km-receso-days').value=current==='2026-12'?(saved.days?.receso||0):0;kmDrawReceso();updateKmBudget();
+ kmLegacyCopyPrevious();kmRecesoRows=kmClone(saved.recesoRows?.length?saved.recesoRows:KM_SOURCE_RECESO);document.getElementById('km-receso-days').value=saved.days?.receso||0;kmDrawReceso();updateKmBudget();
 };
 
 </script>
