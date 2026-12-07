@@ -2249,13 +2249,14 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
   </section>
 <section class="service-tab-panel" id="tab-calendario-trafico">
 <style>
-.traffic-calendar{display:flex;flex-direction:column;gap:16px}.traffic-calendar .tc-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.traffic-calendar .tc-head h2{margin:0}.traffic-calendar .tc-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.traffic-calendar .tc-file input{max-width:100%;font-size:12px}.traffic-calendar .tc-scroll{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:10px}.traffic-calendar .tc-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}.traffic-calendar .tc-table th,.traffic-calendar .tc-table td{white-space:nowrap;min-width:56px;text-align:center;padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.traffic-calendar .tc-table th:first-child,.traffic-calendar .tc-table td:first-child{position:sticky;left:0;z-index:1;text-align:left;background:#fff;min-width:150px}.traffic-calendar .tc-table th{position:sticky;top:0;z-index:2;background:#f3f0f2}.traffic-calendar .tc-table th:first-child{z-index:3;background:#f3f0f2}.traffic-calendar .tc-info{font-size:12px;color:var(--muted);margin:8px 0}.traffic-calendar .tc-message{padding:18px;color:var(--muted)}
+.traffic-calendar{display:flex;flex-direction:column;gap:16px}.traffic-calendar .tc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.traffic-calendar .tc-head h2{margin:0}.traffic-calendar .tc-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.traffic-calendar .tc-scroll{overflow:auto;border:1px solid var(--line);border-radius:10px}.traffic-calendar table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}.traffic-calendar th,.traffic-calendar td{white-space:nowrap;padding:5px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}.traffic-calendar th{background:#f3f0f2}.traffic-calendar td:first-child,.traffic-calendar th:first-child{position:sticky;left:0;z-index:1;background:#fff;text-align:left}.traffic-calendar th:first-child{background:#f3f0f2;z-index:2}.traffic-calendar input{border:1px solid #ded9dd;border-radius:7px;padding:6px;font:inherit}.traffic-calendar .tc-name{width:140px}.traffic-calendar .tc-day{width:53px;text-align:center}.traffic-calendar .tc-small{width:74px}.traffic-calendar .tc-date{width:140px}.traffic-calendar .tc-info{font-size:12px;color:var(--muted);margin:8px 0}.traffic-calendar .tc-empty{padding:16px;color:var(--muted)}.traffic-calendar .tc-status{font-size:12px;min-height:1.3em}
 </style>
 <div class="traffic-calendar">
- <div class="budget-context"><div><h2>Calendario Tráfico</h2><p>Turnos mensuales y calendario de vacaciones.</p></div></div>
- <p class="tc-info">Los archivos y sus datos se guardan únicamente en este navegador. Para actualizarlos, volvé a cargar el Excel correspondiente.</p>
- <section class="panel"><div class="tc-head"><div><h2>Calendario mensual</h2><p class="help">Cargá el archivo Calendario Mensual.xlsx.</p></div><div class="tc-file"><input type="file" accept=".xlsx,.xls" aria-label="Cargar calendario mensual" onchange="trafficImport(this,'mensual')"></div></div><p class="tc-info" id="tc-meta-mensual" role="status"></p><div id="tc-mensual" class="tc-message">Todavía no se cargó el calendario mensual.</div></section>
- <section class="panel"><div class="tc-head"><div><h2>Calendario de vacaciones</h2><p class="help">Cargá el archivo Calendario Vacaciones.xlsx.</p></div><div class="tc-file"><input type="file" accept=".xlsx,.xls" aria-label="Cargar calendario de vacaciones" onchange="trafficImport(this,'vacaciones')"></div></div><p class="tc-info" id="tc-meta-vacaciones" role="status"></p><div id="tc-vacaciones" class="tc-message">Todavía no se cargó el calendario de vacaciones.</div></section>
+ <div class="budget-context"><div><h2>Calendario Tráfico</h2><p>Turnos mensuales y vacaciones.</p></div></div>
+ <p class="tc-info">Los cambios se guardan en este navegador y no se comparten con otros dispositivos.</p>
+ <p class="tc-status" id="traffic-status" role="status" aria-live="polite"></p>
+ <section class="panel"><div class="tc-head"><div><h2>Calendario mensual</h2><p class="help">Editá el turno de cada persona directamente en el día correspondiente.</p></div><div class="tc-controls"><input id="traffic-month" type="month" aria-label="Mes del calendario" onchange="trafficRenderMonth()"><button class="btn ghost" type="button" onclick="trafficAddPerson()">+ Agregar persona</button></div></div><div id="traffic-month-view"></div></section>
+ <section class="panel"><div class="tc-head"><div><h2>Calendario de vacaciones</h2><p class="help">Registrá los períodos y días disponibles de cada persona.</p></div><button class="btn ghost" type="button" onclick="trafficAddVacation()">+ Agregar vacaciones</button></div><div id="traffic-vacation-view"></div></section>
 </div></section>
 
 </main>
@@ -4814,34 +4815,23 @@ restoreServiceTab();
 
 
 
-const TRAFFIC_CALENDAR_KEY='tsj_calendario_trafico_v1';
-function trafficGet(){try{const data=JSON.parse(localStorage.getItem(TRAFFIC_CALENDAR_KEY)||'{}');return data&&typeof data==='object'?data:{}}catch(e){return {}}}
-function trafficRender(kind,data){
- const root=document.getElementById('tc-'+kind),meta=document.getElementById('tc-meta-'+kind);if(!root||!meta)return;
- root.textContent='';root.className='tc-message';meta.textContent='';
- if(!data||!Array.isArray(data.rows)||!data.rows.length){root.textContent='Todavía no se cargó este calendario.';return;}
- meta.textContent=data.name+' · cargado '+new Date(data.loadedAt).toLocaleString('es-AR');
- root.className='tc-scroll';const table=document.createElement('table');table.className='tc-table';const body=document.createElement('tbody');
- data.rows.forEach((row,i)=>{const tr=document.createElement('tr');for(let j=0;j<data.width;j++){const cell=document.createElement(i===0?'th':'td');cell.textContent=String(row[j]??'');tr.appendChild(cell)}body.appendChild(tr)});
- table.appendChild(body);root.appendChild(table);
-}
-function trafficRenderAll(){const data=trafficGet();trafficRender('mensual',data.mensual);trafficRender('vacaciones',data.vacaciones)}
-async function trafficImport(input,kind){
- const file=input.files&&input.files[0];if(!file)return;const meta=document.getElementById('tc-meta-'+kind);
- try{
-  if(!window.XLSX)throw new Error('No se pudo cargar el lector de Excel.');
-  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
-  const sheet=workbook.Sheets[workbook.SheetNames[0]];if(!sheet)throw new Error('El archivo no contiene hojas.');
-  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:false,defval:'',blankrows:false}).map(row=>row.map(v=>String(v??'')));
-  while(rows.length&&rows[rows.length-1].every(v=>!v.trim()))rows.pop();
-  let width=0;rows.forEach(row=>{for(let i=row.length-1;i>=0;i--){if(row[i].trim()){width=Math.max(width,i+1);break}}});
-  if(!rows.length||!width)throw new Error('La primera hoja está vacía.');
-  if(rows.length>5000||width>256)throw new Error('El archivo supera el tamaño admitido.');
-  const data=trafficGet();data[kind]={name:file.name,loadedAt:new Date().toISOString(),rows:rows.map(row=>row.slice(0,width)),width};
-  localStorage.setItem(TRAFFIC_CALENDAR_KEY,JSON.stringify(data));trafficRender(kind,data[kind]);
- }catch(e){if(meta)meta.textContent='No se pudo cargar el archivo: '+(e.name==='QuotaExceededError'?'no hay espacio disponible en este navegador.':e.message)}
- finally{input.value=''}
-}
+
+const TRAFFIC_DIGITAL_KEY='tsj_trafico_digital_v1';
+function trafficRead(){try{const x=JSON.parse(localStorage.getItem(TRAFFIC_DIGITAL_KEY)||'{}');return {months:x.months||{},vacations:Array.isArray(x.vacations)?x.vacations:[]}}catch(e){return {months:{},vacations:[]}}}
+function trafficSave(data){try{localStorage.setItem(TRAFFIC_DIGITAL_KEY,JSON.stringify(data));const e=document.getElementById('traffic-status');if(e)e.textContent='Cambios guardados en este navegador.';return true}catch(e){const p=document.getElementById('traffic-status');if(p)p.textContent='No se pudieron guardar los cambios; revisá el espacio disponible del navegador.';return false}}
+function trafficCurrentMonth(){const x=document.getElementById('traffic-month');if(!x.value){const d=new Date();x.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}return x.value}
+function trafficHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function trafficRenderAll(){trafficRenderMonth();trafficRenderVacations()}
+function trafficRenderMonth(){const month=trafficCurrentMonth(),root=document.getElementById('traffic-month-view');if(!root)return;const data=trafficRead(),items=data.months[month]||[],parts=month.split('-').map(Number),count=new Date(parts[0],parts[1],0).getDate();if(!items.length){root.innerHTML='<p class="tc-empty">No hay personas cargadas para este mes. Usá «Agregar persona» para comenzar.</p>';return}let out='<div class="tc-scroll"><table><thead><tr><th>Nombre</th>';for(let n=1;n<=count;n++){const day=new Date(parts[0],parts[1]-1,n).toLocaleDateString('es-AR',{weekday:'short'});out+='<th>'+trafficHtml(day)+'<br>'+n+'</th>'}out+='<th>Acción</th></tr></thead><tbody>';items.forEach((p,i)=>{out+='<tr><td><input class="tc-name" aria-label="Nombre" value="'+trafficHtml(p.name||'')+'" onchange="trafficChangePerson('+i+',this.value)"></td>';for(let n=1;n<=count;n++){out+='<td><input class="tc-day" aria-label="Día '+n+'" value="'+trafficHtml((p.days||{})[n]||'')+'" onchange="trafficChangeDay('+i+','+n+',this.value)"></td>'}out+='<td><button class="btn ghost" type="button" onclick="trafficRemovePerson('+i+')">Quitar</button></td></tr>'});root.innerHTML=out+'</tbody></table></div>'}
+function trafficAddPerson(){const month=trafficCurrentMonth(),x=trafficRead();(x.months[month]||(x.months[month]=[])).push({name:'',days:{}});if(trafficSave(x))trafficRenderMonth()}
+function trafficChangePerson(i,value){const m=trafficCurrentMonth(),x=trafficRead();if(x.months[m]?.[i]){x.months[m][i].name=value;trafficSave(x)}}
+function trafficChangeDay(i,day,value){const m=trafficCurrentMonth(),x=trafficRead();if(x.months[m]?.[i]){x.months[m][i].days=x.months[m][i].days||{};x.months[m][i].days[day]=value;trafficSave(x)}}
+function trafficRemovePerson(i){if(!confirm('¿Quitar a esta persona del mes seleccionado?'))return;const m=trafficCurrentMonth(),x=trafficRead();if(x.months[m]?.[i]){x.months[m].splice(i,1);if(trafficSave(x))trafficRenderMonth()}}
+function trafficVacationDays(v){if(!v.from||!v.to)return null;const a=Date.parse(v.from+'T00:00:00Z'),b=Date.parse(v.to+'T00:00:00Z');if(!Number.isFinite(a)||!Number.isFinite(b)||b<a)return null;return Math.round((b-a)/86400000)+1}
+function trafficRenderVacations(){const root=document.getElementById('traffic-vacation-view');if(!root)return;const x=trafficRead();if(!x.vacations.length){root.innerHTML='<p class="tc-empty">Todavía no hay vacaciones cargadas.</p>';return}let out='<div class="tc-scroll"><table><thead><tr><th>Legajo</th><th>Nombre y apellido</th><th>Sector</th><th>Días disponibles</th><th>Desde</th><th>Hasta</th><th>Total días</th><th>Saldo</th><th>Acción</th></tr></thead><tbody>';x.vacations.forEach((v,i)=>{const days=trafficVacationDays(v),balance=days===null||v.available===''||v.available==null?'—':Number(v.available)-days;const field=(key,cls,type='text')=>'<input class="'+cls+'" type="'+type+'" aria-label="'+trafficHtml(key)+'" value="'+trafficHtml(v[key]??'')+'" onchange="trafficChangeVacation('+i+',\''+key+'\',this.value)">';out+='<tr><td>'+field('id','tc-small')+'</td><td>'+field('name','tc-name')+'</td><td>'+field('sector','tc-name')+'</td><td>'+field('available','tc-small','number')+'</td><td>'+field('from','tc-date','date')+'</td><td>'+field('to','tc-date','date')+'</td><td>'+(days===null?'—':days)+'</td><td>'+balance+'</td><td><button class="btn ghost" type="button" onclick="trafficRemoveVacation('+i+')">Quitar</button></td></tr>'});root.innerHTML=out+'</tbody></table></div>'}
+function trafficAddVacation(){const x=trafficRead();x.vacations.push({id:'',name:'',sector:'Tráfico',available:'',from:'',to:''});if(trafficSave(x))trafficRenderVacations()}
+function trafficChangeVacation(i,key,value){const x=trafficRead();if(x.vacations[i]&&['id','name','sector','available','from','to'].includes(key)){x.vacations[i][key]=value;if(trafficSave(x))trafficRenderVacations()}}
+function trafficRemoveVacation(i){if(!confirm('¿Quitar este registro de vacaciones?'))return;const x=trafficRead();x.vacations.splice(i,1);if(trafficSave(x))trafficRenderVacations()}
 
 </script>
 </body></html>
