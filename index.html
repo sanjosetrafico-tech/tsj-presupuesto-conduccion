@@ -1717,7 +1717,8 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
         </div>
         <div class="plan-daily-reference">
           <span id="planDailyMeta">Fuente: Plan de Servicio</span>
-          <small id="planDailyState">Actualizando…</small>
+          <small id="planDailyState" aria-live="polite">Actualizando…</small>
+          <button class="btn ghost" id="planDailyRefresh" type="button" onclick="loadPlanDaily(true)">Actualizar</button>
         </div>
       </div>
       <div id="planDailyContent" class="plan-daily-loading">Cargando plan diario…</div>
@@ -2845,31 +2846,38 @@ async function loadPlanDaily(force=false){
   if(planDailyLoading)return planDailyLoading;
   const state=document.getElementById('planDailyState');
   const meta=document.getElementById('planDailyMeta');
+  const button=document.getElementById('planDailyRefresh');
   if(state)state.textContent='Actualizando…';
+  if(button)button.disabled=true;
   planDailyLoading=(async()=>{
     try{
-      let payload=null;
-      if(force){
+      let payload,backup=false;
+      try{
         payload=await loadPlanDailyLive();
-      }else{
-        try{
-          const res=await fetch(PLAN_DAILY_STATIC+'?_='+Date.now(),{cache:'no-store',mode:'cors'});
-          if(!res.ok)throw new Error('HTTP '+res.status);
-          payload=await res.json();
-        }catch(e){
-          payload=await loadPlanDailyLive();
+        if(!payload?.planServ)throw new Error('Sin datos en vivo');
+      }catch(liveError){
+        if(planDailyData&&Object.keys(planDailyData).length){
+          if(state)state.textContent='No se pudo actualizar · Se conservan los últimos datos mostrados';
+          return;
         }
+        const res=await fetch(PLAN_DAILY_STATIC+'?_='+Date.now(),{cache:'no-store',mode:'cors'});
+        if(!res.ok)throw new Error('HTTP '+res.status);
+        payload=await res.json();backup=true;
       }
       if(!payload?.planServ)throw new Error('Sin datos');
       planDailyData=payload.planServ;
       if(meta)meta.textContent='Fuente: '+(payload.sources?.planServ?.name||planDailyData.source?.name||'Plan de Servicio');
-      if(state)state.textContent=(planDailyData.date?'Hoy · '+planDailyData.date:'Datos disponibles');
+      const date=planDailyData.date||'Fecha no informada';
+      const parsed=payload.generatedAt?new Date(payload.generatedAt):null;
+      const updated=parsed&&!Number.isNaN(parsed.getTime())?new Intl.DateTimeFormat('es-AR',{dateStyle:'short',timeStyle:'short'}).format(parsed):'hora no informada';
+      if(state)state.textContent=(backup?'Copia de respaldo':'En vivo')+' · '+date+' · Actualizado '+updated;
       renderPlanDaily();
     }catch(e){
       if(state)state.textContent='Sin datos';
       const root=document.getElementById('planDailyContent');
       if(root){root.className='plan-daily-loading';root.textContent='No se pudieron cargar los datos del plan diario.'}
     }finally{
+      if(button)button.disabled=false;
       planDailyLoading=null;
     }
   })();
