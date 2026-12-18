@@ -2371,7 +2371,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
             <label>Legajo<input id="inspEditLegajo" type="text" inputmode="numeric" placeholder="Opcional"></label>
           </div>
           <label>Motivo<textarea id="inspEditReason" rows="3" placeholder="Motivo del control"></textarea></label>
-          <label>Inspector<select id="inspEditInspector"><option value="">Sin asignar</option><option>Acevedo</option><option>Bruzzoni</option><option>Casalongue</option><option>Gimenez</option><option>Godoy</option><option>Techeira</option></select></label>
+          <label>Inspector<select id="inspEditInspector"><option value="">Sin asignar</option><option>Acevedo</option><option>Enrico</option><option value="Bruzzoni" hidden>Bruzzoni</option><option>Casalongue</option><option>Gimenez</option><option>Godoy</option><option>Techeira</option></select></label>
           <label>Prioridad<select id="inspEditPriority"><option value="high">Alta</option><option value="medium">Media</option><option value="normal">Normal</option></select></label>
           <div class="section-actions">
             <button class="btn primary" type="button" onclick="saveInspectorTask()">Guardar tarea</button>
@@ -3766,7 +3766,7 @@ function inspNormalizeStoredTasks(tasks){
       reason:inspNormalizeTaskReason(t),
       task:t.task==='Relevamiento operativo'?'Relevamiento del servicio':t.task,
       shift:t.task==='Seguimiento de conductor'?(inspPlanShift(t.date,t.legajo)||t.shift||'Ver Plan Diario'):t.shift,
-      inspector:t.inspector||legacyInspector||'',
+      inspector:(/^bruz+oni$/i.test(String(t.inspector||legacyInspector||'').trim())&&String(t.date||'')>='2026-12-14')?'Enrico':(t.inspector||legacyInspector||''),
       notes:''
     };
   });
