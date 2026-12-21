@@ -1884,6 +1884,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
     </div>
   </section>
   </div>
+  <section class="panel" id="vacation-panel"><div class="panel-head"><div><h2>Vacaciones</h2><p class="help">Cargá cada lote de conductores dentro de su grupo de dotación. Cada 4 días completos de vacaciones reduce 1 franco; se descuentan los días de vacaciones. Considerá por separado los feriados que coincidan.</p></div><button class="btn soft" type="button" onclick="addVacationGroup()">+ Agregar grupo</button></div><div style="overflow-x:auto"><table><thead><tr><th>Grupo de dotación</th><th>Conductores</th><th>Días por conductor</th><th>Días de vacaciones</th><th>Francos reducidos</th><th>Descuento neto</th><th></th></tr></thead><tbody id="vacationBody"></tbody></table></div><p class="help" id="vacationSummary"></p><p id="vacationError" role="alert" style="color:#b42318;font-weight:700"></p></section>
   <div class="grid"><section class="panel"><div class="panel-head"><div><h2>Incidencias</h2><p class="help">Las porcentuales se aplican sobre las jornadas necesarias.</p></div><button class="btn soft" onclick="addDeductionRow()">+ Agregar concepto</button></div><table><thead><tr><th>Concepto</th><th>Tipo</th><th>Valor</th><th>Descuento</th><th></th></tr></thead><tbody id="dedBody"></tbody><tfoot><tr class="total-row"><td colspan="3">Total descuentos</td><td class="num" id="dedTotal">0</td><td></td></tr></tfoot></table><div class="footer-note">Las jornadas se muestran siempre como números enteros. El saldo y la disponibilidad se ajustan hacia abajo.</div></section>
   <section class="panel"><div class="panel-head"><div><h2>Resultado del presupuesto</h2><p class="help">Se actualiza automáticamente con cada cambio.</p></div></div><div class="kpi-line"><span>Jornadas necesarias</span><strong id="rNeed">0</strong></div><div class="kpi-line"><span>Disponibilidad bruta</span><strong id="rGross">0</strong></div><div class="kpi-line"><span>FT · Francos trabajados</span><strong id="rWorked">0</strong></div><div class="kpi-line"><span>Descuentos</span><strong id="rDeds">0</strong></div><div class="kpi-line"><span>Disponibilidad neta</span><strong id="rNet">0</strong></div><div class="kpi-line"><span>Saldo</span><strong id="rBalance">0</strong></div><div class="kpi-line"><span>Cobertura</span><strong id="coverage">0%</strong></div><div id="resultAlert" class="alert ok"></div><div class="section-actions" style="margin-top:14px"><button class="btn primary" onclick="saveBudget(false)">Guardar presupuesto</button><button class="btn pdf" onclick="downloadPDF()">Descargar PDF</button><button class="btn ghost" onclick="saveBudget(true)">Duplicar escenario</button><button class="btn ghost" onclick="newBudget()">Nuevo</button></div></section></div>
   <section class="panel" id="historial"><div class="panel-head"><div><h2>Presupuestos guardados</h2><p class="help">Se guardan en este navegador. Podés abrirlos y seguir simulando.</p></div><button class="btn ghost" onclick="exportJSON()">Exportar respaldo</button></div><div class="saved-list" id="savedList"></div></section>
@@ -4502,9 +4503,35 @@ const KEY='tsj_presupuestos_v1';let currentId=null;
 let plan=[{type:'Hábil',desc:'Plan normal',fleet:116,days:20},{type:'Sábado',desc:'Plan sábado',fleet:54,days:6},{type:'Domingo',desc:'Plan domingo',fleet:36,days:5}];
 let staff=[{count:36,activeDays:30,holidaysOff:0},{count:95,activeDays:30,holidaysOff:1}];
 const DED_CONCEPTS=['Ausentismo estimado','Licencia medica','Licencia especial','Monitor escuela','Monitor taller','Sanciones','Vacaciones'];
+let vacationGroups=[];
 let deductions=[{name:'Ausentismo estimado',kind:'percent',value:2.5},{name:'Licencia medica',kind:'days',value:65},{name:'Licencia especial',kind:'days',value:10},{name:'Monitor escuela',kind:'days',value:32}];
 const fmt=(n,d=0)=>new Intl.NumberFormat('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d}).format(Number(n)||0);const val=x=>Number(x)||0;const whole=x=>Math.floor(val(x));const deductionDays=(raw,kind)=>kind==='percent'?Math.ceil(val(raw)):Math.floor(val(raw));
-function computeMetricsData(planData=plan,staffData=staff,dedData=deductions){let need=0,days=0;(planData||[]).forEach(r=>{const fleet=whole(r.fleet),d=whole(r.days);need+=fleet*d;days+=d});let gross=0,count=0;(staffData||[]).forEach(r=>{const c=whole(r.count),w=staffWorkdays(r);gross+=c*w;count+=c});let deds=0;const dedItems=(dedData||[]).map(r=>{const raw=r.kind==='percent'?need*val(r.value)/100:val(r.value);const j=deductionDays(raw,r.kind);deds+=j;return j});const net=Math.floor(gross-deds),balance=Math.floor(net-need),cov=need?net/need*100:0;return{need,days,gross,count,deds,net,balance,cov,dedItems}}
+function vacationCalculation(staffData,dedData,groups){
+ const used={},items=[],errors=[];let days=0,relief=0;
+ for(const r of groups||[]){
+  const i=Number(r.staffIndex),n=Math.max(0,whole(r.count)),d=Math.max(0,whole(r.days)),st=staffData[i];
+  if(!st){errors.push('Elegí un grupo de dotación válido.');continue}
+  if(!n&&!d)continue;
+  if(!n||!d){errors.push('Completá conductores y días para cada grupo de vacaciones.');continue}
+  used[i]=(used[i]||0)+n;
+  if(d>whole(st.activeDays)){errors.push('Los días de vacaciones no pueden superar los días activos del grupo.');continue}
+  const perRelief=Math.min(Math.floor(d/4),Math.max(0,staffBaseFrancos(st)-staffPaidFrancos(st)));
+  if(d>staffWorkdays(st)+perRelief){errors.push('Las vacaciones superan la disponibilidad del grupo. Revisá francos y feriados.');continue}
+  const item={staffIndex:i,count:n,daysPerPerson:d,days:n*d,relief:n*perRelief};items.push(item);days+=item.days;relief+=item.relief;
+ }
+ for(const [i,n] of Object.entries(used))if(n>whole(staffData[i].count))errors.push('Los conductores con vacaciones superan la dotación del grupo '+(Number(i)+1)+'.');
+ if(days&&(dedData||[]).some(r=>String(r.name||'').trim().toLowerCase()==='vacaciones'&&val(r.value)>0))errors.push('Quitá el importe de «Vacaciones» en Incidencias para no descontarlas dos veces.');
+ return {days,relief,items,errors:[...new Set(errors)]};
+}
+function computeMetricsData(planData=plan,staffData=staff,dedData=deductions,vacData=vacationGroups){
+ let need=0,days=0;(planData||[]).forEach(r=>{const fleet=whole(r.fleet),d=whole(r.days);need+=fleet*d;days+=d});
+ let gross=0,count=0;(staffData||[]).forEach(r=>{const c=whole(r.count),w=staffWorkdays(r);gross+=c*w;count+=c});
+ let deds=0;const dedItems=(dedData||[]).map(r=>{const raw=r.kind==='percent'?need*val(r.value)/100:val(r.value);const j=deductionDays(raw,r.kind);deds+=j;return j});
+ const vacation=vacationCalculation(staffData||[],dedData||[],vacData||[]);
+ if(!vacation.errors.length)deds+=vacation.days-vacation.relief;
+ const net=Math.floor(gross-deds),balance=Math.floor(net-need),cov=need?net/need*100:0;
+ return {need,days,gross,count,deds,net,balance,cov,dedItems,vacation};
+}
 function habilFleetRequirement(planData=plan){
   return Math.max(0,...(planData||[]).filter(r=>r.type==='Hábil').map(r=>whole(r.fleet)));
 }
@@ -4533,7 +4560,19 @@ function staffBaseFrancos(r){return [6,7].includes(whole(r?.baseFrancos))?whole(
 function staffPaidFrancos(r){return Math.min(5,Math.max(0,whole(r?.paidFrancos)))}
 function staffFrancos(r){return Math.max(0,staffBaseFrancos(r)-staffPaidFrancos(r)+Math.max(0,whole(r?.holidaysOff)))}
 function staffWorkdays(r){return Math.max(0,Math.max(0,whole(r?.activeDays))-staffFrancos(r))}
-function renderAll(){normalizeStaff();renderPlan();renderStaff();renderDeds();calculate();renderSaved()}
+function addVacationGroup(){vacationGroups.push({staffIndex:0,count:0,days:0});renderVacationGroups();calculate()}
+function removeVacationGroup(i){vacationGroups.splice(i,1);renderVacationGroups();calculate()}
+function renderVacationGroups(){
+ const body=document.getElementById('vacationBody');if(!body)return;
+ body.innerHTML=vacationGroups.length?vacationGroups.map((v,i)=>'<tr><td><select aria-label="Grupo de dotación" onchange="vacationGroups['+i+'].staffIndex=Number(this.value);calculate()">'+staff.map((r,j)=>'<option value="'+j+'" '+(Number(v.staffIndex)===j?'selected':'')+'>Grupo '+(j+1)+'</option>').join('')+'</select></td><td><input aria-label="Conductores de vacaciones" type="number" min="0" step="1" value="'+whole(v.count)+'" oninput="vacationGroups['+i+'].count=whole(this.value);calculate()"></td><td><input aria-label="Días de vacaciones por conductor" type="number" min="0" max="31" step="1" value="'+whole(v.days)+'" oninput="vacationGroups['+i+'].days=whole(this.value);calculate()"></td><td id="vacDays'+i+'">0</td><td id="vacRelief'+i+'">0</td><td id="vacNet'+i+'">0</td><td><button class="icon-btn" type="button" aria-label="Eliminar grupo de vacaciones" onclick="removeVacationGroup('+i+')">×</button></td></tr>').join(''):'<tr><td colspan="7">No hay vacaciones cargadas.</td></tr>';
+}
+function refreshVacationSummary(v){
+ const errors=document.getElementById('vacationError'),summary=document.getElementById('vacationSummary');if(!errors||!summary)return;
+ errors.textContent=v.errors.join(' ');
+ summary.textContent=v.errors.length?'Corregí los datos para aplicar las vacaciones al cálculo.':'Vacaciones: '+fmt(v.days)+' días · Francos reducidos: '+fmt(v.relief)+' · Descuento neto: '+fmt(v.days-v.relief)+' jornadas.';
+ vacationGroups.forEach((r,i)=>{const n=Math.max(0,whole(r.count)),d=Math.max(0,whole(r.days)),st=staff[Number(r.staffIndex)],rel=st?n*Math.min(Math.floor(d/4),Math.max(0,staffBaseFrancos(st)-staffPaidFrancos(st))):0;for(const [prefix,value] of [['vacDays',n*d],['vacRelief',rel],['vacNet',n*d-rel]]){const el=document.getElementById(prefix+i);if(el)el.textContent=fmt(value)}});
+}
+function renderAll(){normalizeStaff();renderPlan();renderStaff();renderDeds();renderVacationGroups();calculate();renderSaved()}
 function renderPlan(){planBody.innerHTML=plan.map((r,i)=>{const cls=r.type==='Hábil'?'plan-hab':r.type==='Sábado'?'plan-sab':r.type==='Domingo'?'plan-dom':'plan-other';return `<tr class="${cls}"><td><select class="plan-type-select" onchange="plan[${i}].type=this.value;renderPlan();calculate()"><option ${r.type==='Hábil'?'selected':''}>Hábil</option><option ${r.type==='Sábado'?'selected':''}>Sábado</option><option ${r.type==='Domingo'?'selected':''}>Domingo</option><option ${r.type==='Feriado'?'selected':''}>Feriado</option><option ${r.type==='Receso'?'selected':''}>Receso</option><option ${r.type==='Otro'?'selected':''}>Otro</option></select></td><td><input value="${esc(r.desc)}" oninput="plan[${i}].desc=this.value"></td><td><input type="number" min="0" value="${r.fleet}" oninput="plan[${i}].fleet=val(this.value);calculate()"></td><td><input class="plan-days-input" type="number" min="0" value="${r.days}" oninput="plan[${i}].days=val(this.value);calculate()"></td><td class="num plan-jornadas" id="planJ${i}">0</td><td><button class="icon-btn" onclick="removePlan(${i})">×</button></td></tr>`}).join('')}
 function renderStaff(){normalizeStaff();staffBody.innerHTML=staff.map((r,i)=>{
   const f=staffFrancos(r),w=staffWorkdays(r);
@@ -4547,8 +4586,8 @@ function renderStaff(){normalizeStaff();staffBody.innerHTML=staff.map((r,i)=>{
 <td class="num staff-calc-workdays">${fmt(w)}</td>
 <td class="num" id="staffJ${i}">0</td>
 <td><button class="icon-btn" onclick="removeStaff(${i})">×</button></td>
-</tr>`}).join('')}function renderDeds(){dedBody.innerHTML=deductions.map((r,i)=>{const aus=r.kind==='percent'&&String(r.name).toLowerCase().includes('ausentismo');const c=aus?`<input value="Ausentismo estimado" readonly style="background:#f5f3f4;color:#6b7280">`:`<select onchange="deductions[${i}].name=this.value">${DED_CONCEPTS.map(x=>`<option value="${x}" ${r.name===x?'selected':''}>${x}</option>`).join('')}</select>`;return `<tr><td>${c}</td><td><select onchange="deductions[${i}].kind=this.value;renderDeds();calculate()"><option value="days" ${r.kind==='days'?'selected':''}>Jornadas</option><option value="percent" ${r.kind==='percent'?'selected':''}>Porcentaje</option></select></td><td><input type="number" min="0" step="${r.kind==='percent'?'0.1':'1'}" value="${r.value}" oninput="deductions[${i}].value=val(this.value);calculate()"></td><td class="num" id="dedJ${i}">0</td><td><button class="icon-btn" onclick="removeDed(${i})">×</button></td></tr>`}).join('')}
-function calculate(){const m=computeMetricsData();plan.forEach((r,i)=>{const e=document.getElementById('planJ'+i);if(e)e.textContent=fmt(whole(r.fleet)*whole(r.days))});staff.forEach((r,i)=>{const e=document.getElementById('staffJ'+i);if(e)e.textContent=fmt(whole(r.count)*staffWorkdays(r))});deductions.forEach((r,i)=>{const e=document.getElementById('dedJ'+i);if(e)e.textContent=fmt(m.dedItems[i]||0)});planDays.textContent=fmt(m.days);planTotal.textContent=fmt(m.need);staffCount.textContent=fmt(m.count);staffTotal.textContent=fmt(m.gross);
+</tr>`}).join('')}function renderDeds(){dedBody.innerHTML=deductions.map((r,i)=>{const aus=r.kind==='percent'&&String(r.name).toLowerCase().includes('ausentismo');const c=aus?`<input value="Ausentismo estimado" readonly style="background:#f5f3f4;color:#6b7280">`:`<select onchange="deductions[${i}].name=this.value;calculate()">${DED_CONCEPTS.map(x=>`<option value="${x}" ${r.name===x?'selected':''}>${x}</option>`).join('')}</select>`;return `<tr><td>${c}</td><td><select onchange="deductions[${i}].kind=this.value;renderDeds();calculate()"><option value="days" ${r.kind==='days'?'selected':''}>Jornadas</option><option value="percent" ${r.kind==='percent'?'selected':''}>Porcentaje</option></select></td><td><input type="number" min="0" step="${r.kind==='percent'?'0.1':'1'}" value="${r.value}" oninput="deductions[${i}].value=val(this.value);calculate()"></td><td class="num" id="dedJ${i}">0</td><td><button class="icon-btn" onclick="removeDed(${i})">×</button></td></tr>`}).join('')}
+function calculate(){const m=computeMetricsData();refreshVacationSummary(m.vacation);plan.forEach((r,i)=>{const e=document.getElementById('planJ'+i);if(e)e.textContent=fmt(whole(r.fleet)*whole(r.days))});staff.forEach((r,i)=>{const e=document.getElementById('staffJ'+i);if(e)e.textContent=fmt(whole(r.count)*staffWorkdays(r))});deductions.forEach((r,i)=>{const e=document.getElementById('dedJ'+i);if(e)e.textContent=fmt(m.dedItems[i]||0)});planDays.textContent=fmt(m.days);planTotal.textContent=fmt(m.need);staffCount.textContent=fmt(m.count);staffTotal.textContent=fmt(m.gross);
 const workedTotal=staff.reduce((a,r)=>a+(whole(r.count)*staffPaidFrancos(r)),0);
 const workedTotalEl=document.getElementById('staffSummaryWorkedTotal');
 const workedCard=document.getElementById('staffSummaryWorkedCard');
@@ -4566,8 +4605,8 @@ if(shortageAlert)shortageAlert.hidden=shortage<=0;
 if(shortageCount)shortageCount.textContent=fmt(shortage);
 if(shortageText)shortageText.textContent='Faltan '+fmt(shortage)+' conductores. La cobertura requerirá HHEE adicionales para completar los turnos (8 a 10 hs por turno a cubrir).';
 dedTotal.textContent=fmt(m.deds);needKpi.textContent=fmt(m.need);grossKpi.textContent=fmt(m.gross);netKpi.textContent=fmt(m.net);workedKpi.textContent=fmt(workedTotal);balanceKpi.textContent=(m.balance>=0?'+':'')+fmt(m.balance);rNeed.textContent=fmt(m.need);rGross.textContent=fmt(m.gross);rDeds.textContent=fmt(m.deds);rNet.textContent=fmt(m.net);rWorked.textContent=fmt(workedTotal);coverage.textContent=fmt(m.cov,1)+'%';rBalance.textContent=(m.balance>=0?'+':'')+fmt(m.balance);balanceCard.className='card '+(m.balance>=0?'positive':'negative');resultAlert.className='alert '+(m.balance>=0?'ok':'bad');resultAlert.textContent=m.balance>=0?`La dotación cubre el plan con un margen de ${fmt(m.balance)} jornadas (${fmt(m.cov,1)}% de cobertura).`:`Faltan ${fmt(Math.abs(m.balance))} jornadas para cubrir el plan (${fmt(m.cov,1)}% de cobertura).`;return m}
-function addPlanRow(){plan.push({type:'Hábil',desc:'Nuevo período',fleet:0,days:0});renderPlan();calculate()}function addStaffRow(){staff.push({count:0,activeDays:conductionPeriodDays(),baseFrancos:6,paidFrancos:0,holidaysOff:0});renderStaff();calculate()}function addDeductionRow(){deductions.push({name:DED_CONCEPTS[0],kind:'days',value:0});renderDeds();calculate()}function removePlan(i){plan.splice(i,1);renderPlan();calculate()}function removeStaff(i){staff.splice(i,1);renderStaff();calculate()}function removeDed(i){deductions.splice(i,1);renderDeds();calculate()}
-function snapshot(){return{id:currentId||crypto.randomUUID(),name:budgetName.value.trim()||'Presupuesto sin nombre',period:period.value,status:document.getElementById('status').value,plan:structuredClone(plan),staff:structuredClone(staff),deductions:structuredClone(deductions),metrics:calculate(),updatedAt:new Date().toISOString()}}function getSaved(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
+function addPlanRow(){plan.push({type:'Hábil',desc:'Nuevo período',fleet:0,days:0});renderPlan();calculate()}function addStaffRow(){staff.push({count:0,activeDays:conductionPeriodDays(),baseFrancos:6,paidFrancos:0,holidaysOff:0});renderStaff();renderVacationGroups();calculate()}function addDeductionRow(){deductions.push({name:DED_CONCEPTS[0],kind:'days',value:0});renderDeds();calculate()}function removePlan(i){plan.splice(i,1);renderPlan();calculate()}function removeStaff(i){if(vacationGroups.some(v=>Number(v.staffIndex)===i)){alert('Eliminá primero las vacaciones asignadas a este grupo.');return}staff.splice(i,1);vacationGroups.forEach(v=>{if(Number(v.staffIndex)>i)v.staffIndex--});renderStaff();renderVacationGroups();calculate()}function removeDed(i){deductions.splice(i,1);renderDeds();calculate()}
+function snapshot(){return{id:currentId||crypto.randomUUID(),name:budgetName.value.trim()||'Presupuesto sin nombre',period:period.value,status:document.getElementById('status').value,plan:structuredClone(plan),staff:structuredClone(staff),deductions:structuredClone(deductions),vacationGroups:structuredClone(vacationGroups),metrics:calculate(),updatedAt:new Date().toISOString()}}function getSaved(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch{return[]}}
 function currentBudgetPeriod(){
   const d=new Date();
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
@@ -4606,6 +4645,7 @@ function applyBudgetSnapshot(s){
   plan=structuredClone(s?.plan||plan);
   staff=structuredClone(s?.staff||staff);
   deductions=structuredClone(s?.deductions||deductions);
+  vacationGroups=structuredClone(s?.vacationGroups||[]);
 }
 function initConductionBudget(){
   migrateCurrentConductionBudget();
@@ -4623,12 +4663,12 @@ function initConductionBudget(){
   document.getElementById('status').value='Borrador';
 }
 
-function saveBudget(duplicate){let list=getSaved();if(duplicate)currentId=null;let s=snapshot();let idx=list.findIndex(x=>x.id===s.id);if(idx>=0)list[idx]=s;else list.unshift(s);localStorage.setItem(KEY,JSON.stringify(list));currentId=s.id;if(duplicate)budgetName.value=s.name+' - copia';renderSaved();if(confirm('Presupuesto guardado correctamente. ¿Querés descargar ahora el PDF para presentar?'))downloadPDFFromSnapshot(s)}
+function saveBudget(duplicate){if(vacationCalculation(staff,deductions,vacationGroups).errors.length){alert('Revisá los datos de vacaciones antes de guardar.');return}let list=getSaved();if(duplicate)currentId=null;let s=snapshot();let idx=list.findIndex(x=>x.id===s.id);if(idx>=0)list[idx]=s;else list.unshift(s);localStorage.setItem(KEY,JSON.stringify(list));currentId=s.id;if(duplicate)budgetName.value=s.name+' - copia';renderSaved();if(confirm('Presupuesto guardado correctamente. ¿Querés descargar ahora el PDF para presentar?'))downloadPDFFromSnapshot(s)}
 function loadBudget(id){let s=getSaved().find(x=>x.id===id);if(!s)return;applyBudgetSnapshot(s);renderAll();window.scrollTo({top:0,behavior:'smooth'})}
 function deleteBudget(id){if(!confirm('¿Eliminar este presupuesto guardado?'))return;localStorage.setItem(KEY,JSON.stringify(getSaved().filter(x=>x.id!==id)));if(currentId===id)currentId=null;renderSaved()}
-function renderSaved(){let list=getSaved();savedList.innerHTML=list.length?list.map(s=>{const m=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[]);return `<div class="saved-item"><div><b>${esc(s.name)} <span class="badge">${esc(s.status||'Borrador')}</span></b><span>${s.period||''} · Saldo ${m.balance>=0?'+':''}${fmt(m.balance)} jornadas · actualizado ${new Date(s.updatedAt).toLocaleString('es-AR')}</span></div><div class="section-actions"><button class="btn ghost" onclick="loadBudget('${s.id}')">Abrir</button><button class="btn pdf" onclick="downloadSavedPDF('${s.id}')">PDF</button><button class="btn danger" onclick="deleteBudget('${s.id}')">Eliminar</button></div></div>`}).join(''):'<div class="footer-note">Todavía no hay presupuestos guardados.</div>'}
-function newBudget(){currentId=null;const p=currentBudgetPeriod();period.value=p;budgetName.value=budgetNameForPeriod(p);document.getElementById('status').value='Borrador';plan=[{type:'Hábil',desc:'Plan normal',fleet:0,days:0},{type:'Sábado',desc:'Plan sábado',fleet:0,days:0},{type:'Domingo',desc:'Plan domingo',fleet:0,days:0}];staff=[{count:0,activeDays:conductionPeriodDays(),baseFrancos:6,paidFrancos:0,holidaysOff:0}];deductions=[{name:'Ausentismo estimado',kind:'percent',value:2.5}];renderAll();window.scrollTo({top:0,behavior:'smooth'})}
-function downloadPDF(){downloadPDFFromSnapshot(snapshot())}function downloadSavedPDF(id){let s=getSaved().find(x=>x.id===id);if(s)downloadPDFFromSnapshot(s)}function periodLabel(p){if(!p)return'Sin período';let[y,m]=p.split('-').map(Number);let d=new Date(Date.UTC(y,m-1,1));let t=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric',timeZone:'UTC'}).format(d);return t.charAt(0).toUpperCase()+t.slice(1)}function safeFileName(s){return String(s||'presupuesto').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'presupuesto'}
+function renderSaved(){let list=getSaved();savedList.innerHTML=list.length?list.map(s=>{const m=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[],s.vacationGroups||[]);return `<div class="saved-item"><div><b>${esc(s.name)} <span class="badge">${esc(s.status||'Borrador')}</span></b><span>${s.period||''} · Saldo ${m.balance>=0?'+':''}${fmt(m.balance)} jornadas · actualizado ${new Date(s.updatedAt).toLocaleString('es-AR')}</span></div><div class="section-actions"><button class="btn ghost" onclick="loadBudget('${s.id}')">Abrir</button><button class="btn pdf" onclick="downloadSavedPDF('${s.id}')">PDF</button><button class="btn danger" onclick="deleteBudget('${s.id}')">Eliminar</button></div></div>`}).join(''):'<div class="footer-note">Todavía no hay presupuestos guardados.</div>'}
+function newBudget(){vacationGroups=[];currentId=null;const p=currentBudgetPeriod();period.value=p;budgetName.value=budgetNameForPeriod(p);document.getElementById('status').value='Borrador';plan=[{type:'Hábil',desc:'Plan normal',fleet:0,days:0},{type:'Sábado',desc:'Plan sábado',fleet:0,days:0},{type:'Domingo',desc:'Plan domingo',fleet:0,days:0}];staff=[{count:0,activeDays:conductionPeriodDays(),baseFrancos:6,paidFrancos:0,holidaysOff:0}];deductions=[{name:'Ausentismo estimado',kind:'percent',value:2.5}];renderAll();window.scrollTo({top:0,behavior:'smooth'})}
+function downloadPDF(){if(vacationCalculation(staff,deductions,vacationGroups).errors.length){alert('Revisá los datos de vacaciones antes de descargar.');return}downloadPDFFromSnapshot(snapshot())}function downloadSavedPDF(id){let s=getSaved().find(x=>x.id===id);if(s)downloadPDFFromSnapshot(s)}function periodLabel(p){if(!p)return'Sin período';let[y,m]=p.split('-').map(Number);let d=new Date(Date.UTC(y,m-1,1));let t=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric',timeZone:'UTC'}).format(d);return t.charAt(0).toUpperCase()+t.slice(1)}function safeFileName(s){return String(s||'presupuesto').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'presupuesto'}
 function downloadPDFFromSnapshot(s){
   if(!window.jspdf||!window.jspdf.jsPDF){
     alert('No se pudo cargar el generador de PDF.');
@@ -4647,7 +4687,7 @@ function downloadPDFFromSnapshot(s){
   const red=[204,67,58];
   const redSoft=[255,239,237];
   const black=[24,21,24];
-  const M=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[]);
+  const M=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[],s.vacationGroups||[]);
   const left=14,right=196,contentW=182;
 
   const planRows=(s.plan||[]).map(r=>[
@@ -4691,6 +4731,7 @@ function downloadPDFFromSnapshot(s){
     ];
   });
 
+  M.vacation.items.forEach(v=>incidenceRows.push(['Vacaciones · grupo '+(v.staffIndex+1),'Jornadas',v.count+' × '+v.daysPerPerson,fmt(v.days-v.relief)]));
   const totalDataRows=planRows.length+staffRows.length+incidenceRows.length;
   const dense=totalDataRows>11;
   const tableFont=dense?7.0:7.8;
