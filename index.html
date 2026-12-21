@@ -4675,378 +4675,77 @@ function renderSaved(){let list=getSaved();savedList.innerHTML=list.length?list.
 function newBudget(){vacationGroups=[];currentId=null;const p=currentBudgetPeriod();period.value=p;budgetName.value=budgetNameForPeriod(p);document.getElementById('status').value='Borrador';plan=[{type:'Hábil',desc:'Plan normal',fleet:0,days:0},{type:'Sábado',desc:'Plan sábado',fleet:0,days:0},{type:'Domingo',desc:'Plan domingo',fleet:0,days:0}];staff=[{count:0,activeDays:conductionPeriodDays(),baseFrancos:6,paidFrancos:0,holidaysOff:0}];deductions=[{name:'Ausentismo estimado',kind:'percent',value:2.5}];renderAll();window.scrollTo({top:0,behavior:'smooth'})}
 function downloadPDF(){if(vacationCalculation(staff,deductions,vacationGroups).errors.length){alert('Revisá los datos de vacaciones antes de descargar.');return}downloadPDFFromSnapshot(snapshot())}function downloadSavedPDF(id){let s=getSaved().find(x=>x.id===id);if(s)downloadPDFFromSnapshot(s)}function periodLabel(p){if(!p)return'Sin período';let[y,m]=p.split('-').map(Number);let d=new Date(Date.UTC(y,m-1,1));let t=new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric',timeZone:'UTC'}).format(d);return t.charAt(0).toUpperCase()+t.slice(1)}function safeFileName(s){return String(s||'presupuesto').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'presupuesto'}
 function downloadPDFFromSnapshot(s){
-  if(!window.jspdf||!window.jspdf.jsPDF){
-    alert('No se pudo cargar el generador de PDF.');
-    return;
-  }
-
-  const {jsPDF}=window.jspdf;
-  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const ink=[22,20,22];
-  const muted=[103,96,101];
-  const line=[229,225,228];
-  const soft=[248,246,247];
-  const soft2=[243,240,242];
-  const green=[0,156,105];
-  const greenSoft=[235,248,243];
-  const red=[204,67,58];
-  const redSoft=[255,239,237];
-  const black=[24,21,24];
-  const M=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[],s.vacationGroups||[]);
-  if(M.vacation.errors.length){alert('Revisá los datos de vacaciones antes de descargar.');return}
-  const left=14,right=196,contentW=182;
-
-  const planRows=(s.plan||[]).map(r=>[
-    r.type||'',
-    r.desc||'',
-    fmt(whole(r.fleet)),
-    fmt(whole(r.days)),
-    fmt(whole(r.fleet)*whole(r.days))
-  ]);
-  const planDays=(s.plan||[]).reduce((a,r)=>a+whole(r.days),0);
-
-  const pdfStaff=(s.staff||[]).map(normalizeStaffRow);
-  const staffRows=pdfStaff.map(r=>[
-    fmt(whole(r.count)),
-    fmt(whole(r.activeDays)),
-    fmt(staffBaseFrancos(r)),
-    fmt(staffPaidFrancos(r)),
-    fmt(whole(r.holidaysOff)),
-    fmt(staffFrancos(r)),
-    fmt(staffWorkdays(r)),
-    fmt(whole(r.count)*staffWorkdays(r))
-  ]);
-
-  const staff6=pdfStaff.filter(r=>staffFrancos(r)===6).reduce((a,r)=>a+whole(r.count),0);
-  const staff7=pdfStaff.filter(r=>staffFrancos(r)===7).reduce((a,r)=>a+whole(r.count),0);
-  const staff8=pdfStaff.filter(r=>staffFrancos(r)===8).reduce((a,r)=>a+whole(r.count),0);
-  const staffCustomRows=pdfStaff.filter(r=>![6,7,8].includes(staffFrancos(r)));
-  const staffCustom=staffCustomRows.reduce((a,r)=>a+whole(r.count),0);
-  const staffCustomDetail=[...new Set(staffCustomRows.map(r=>staffFrancos(r)))].sort((a,b)=>a-b).join(', ')||'—';
-  const habilFleet=habilFleetRequirement(s.plan||[]);
-  const staffShortage=Math.max(0,habilFleet-M.count);
-
-  const incidenceRows=(s.deductions||[]).map(r=>{
-    const raw=r.kind==='percent'?M.need*val(r.value)/100:val(r.value);
-    const discount=deductionDays(raw,r.kind);
-    return [
-      r.name||'',
-      r.kind==='percent'?'Porcentaje':'Jornadas',
-      r.kind==='percent'?fmt(r.value,1)+'%':fmt(whole(r.value)),
-      fmt(discount)
-    ];
+ if(!window.jspdf||!window.jspdf.jsPDF){alert('No se pudo cargar el generador de PDF.');return}
+ const M=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[],s.vacationGroups||[]);
+ if(M.vacation.errors.length){alert('Revisá los datos de vacaciones antes de descargar.');return}
+ const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+ const left=10,right=200,width=190,ink=[22,20,22],muted=[100,95,100],line=[225,222,224],black=[24,21,24],green=[0,145,98];
+ const ps=(s.staff||[]).map(normalizeStaffRow);
+ const worked=ps.reduce((a,r)=>a+whole(r.count)*staffPaidFrancos(r),0);
+ const planRows=(s.plan||[]).map(r=>[r.type||'',r.desc||'',fmt(whole(r.fleet)),fmt(whole(r.days)),fmt(whole(r.fleet)*whole(r.days))]);
+ const staffRows=ps.map(r=>[fmt(whole(r.count)),fmt(whole(r.activeDays)),fmt(staffBaseFrancos(r)),fmt(staffPaidFrancos(r)),fmt(whole(r.holidaysOff)),fmt(staffFrancos(r)),fmt(staffWorkdays(r)),fmt(whole(r.count)*staffWorkdays(r))]);
+ const vacRows=M.vacation.items.map(v=>[fmt(v.count),fmt(v.daysPerPerson),fmt(v.days),fmt(v.relief),fmt(v.days-v.relief)]);
+ const incidenceRows=(s.deductions||[]).map(r=>{const raw=r.kind==='percent'?M.need*val(r.value)/100:val(r.value);return [r.name||'',r.kind==='percent'?'Porcentaje':'Jornadas',r.kind==='percent'?fmt(r.value,1)+'%':fmt(whole(r.value)),fmt(deductionDays(raw,r.kind))]});
+ const totalRows=(arr)=>Math.max(1,arr.length)+2;
+ const rowCount=totalRows(planRows)+totalRows(staffRows)+totalRows(vacRows)+totalRows(incidenceRows);
+ const shortage=Math.max(0,habilFleetRequirement(s.plan||[])-M.count);
+ const fixed=150+(shortage?8:0);
+ const rowH=Math.min(6.2,(278-fixed)/rowCount);
+ const sectionH=Math.min(6,Math.max(2,rowH)),gap=Math.min(2,Math.max(.4,rowH*.3));
+ let y=46;
+ function fit(value,x,baseline,maxWidth,size,align='left',bold=false){
+  const str=String(value??'');doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
+  const measured=doc.getTextWidth(str);if(measured>maxWidth&&measured>0)doc.setFontSize(size*maxWidth/measured);
+  doc.text(str,x,baseline,{align});
+ }
+ function section(title){
+  doc.setFillColor(243,240,242);doc.roundedRect(left,y,width,sectionH,1,1,'F');
+  doc.setTextColor(...ink);fit(title,left+2,y+sectionH*.72,width-4,Math.min(9,sectionH*1.5),'left',true);y+=sectionH+gap;
+ }
+ function table(headers,body,foot,columns){
+  const rows=[{data:headers,kind:'head'},...(body.length?body:[Array(headers.length).fill('—')]).map(data=>({data,kind:'body'})),{data:foot,kind:'foot'}];
+  rows.forEach((row,index)=>{
+   if(row.kind==='head'){doc.setFillColor(...black);doc.setTextColor(255,255,255)}
+   else if(row.kind==='foot'){doc.setFillColor(243,240,242);doc.setTextColor(...ink)}
+   else {doc.setFillColor(...(index%2?[255,255,255]:[251,250,250]));doc.setTextColor(...ink)}
+   doc.rect(left,y,width,rowH,'F');doc.setDrawColor(...line);doc.setLineWidth(.12);doc.rect(left,y,width,rowH,'S');
+   let x=left;
+   row.data.forEach((value,i)=>{
+    const w=width*columns[i],align=i===0?'left':'center',pos=align==='left'?x+1.3:x+w/2;
+    fit(value,pos,y+rowH*.68,w-2.6,Math.min(7.2,rowH*1.22),align,row.kind!=='body');
+    x+=w;if(i<row.data.length-1)doc.line(x,y,x,y+rowH);
+   });
+   y+=rowH;
   });
-
-  const totalDataRows=planRows.length+staffRows.length+incidenceRows.length+M.vacation.items.length;
-  const dense=totalDataRows>11;
-  const tableFont=dense?7.0:7.8;
-  const tablePad=dense?1.15:1.45;
-  const sectionGap=dense?4:5;
-
-  function addSectionTitle(title,y){
-    doc.setFillColor(...soft2);
-    doc.roundedRect(left,y,contentW,6.5,1.2,1.2,'F');
-    doc.setFont('helvetica','bold');
-    doc.setFontSize(9.8);
-    doc.setTextColor(...ink);
-    doc.text(title,left+4,y+4.5);
-    return y+8.5;
-  }
-
-  // Encabezado compacto
-  try{doc.addImage(document.querySelector('.brand img').src,'PNG',14,7,25,15)}catch(e){}
-
-  doc.setFont('helvetica','bold');
-  doc.setFontSize(16);
-  doc.setTextColor(...ink);
-  doc.text('Presupuesto mensual de conducción',44,13);
-
-  doc.setFont('helvetica','normal');
-  doc.setFontSize(8.4);
-  doc.setTextColor(...muted);
-  doc.text('Transporte San José S.A. · '+periodLabel(s.period),44,18.5);
-
-  doc.setFillColor(...black);
-  doc.roundedRect(161,7.5,35,9,2,2,'F');
-  doc.setFont('helvetica','bold');
-  doc.setFontSize(7.6);
-  doc.setTextColor(255,255,255);
-  doc.text(String(s.status||'Borrador').toUpperCase(),178.5,13.3,{align:'center'});
-
-  doc.setDrawColor(...line);
-  doc.setLineWidth(.35);
-  doc.line(left,25,right,25);
-
-  doc.setFont('helvetica','bold');
-  doc.setFontSize(9.7);
-  doc.setTextColor(...ink);
-  doc.text(s.name||'Presupuesto',left,31);
-
-  doc.setFont('helvetica','normal');
-  doc.setFontSize(8.0);
-  doc.setTextColor(...muted);
-  doc.text('Emitido: '+new Date().toLocaleString('es-AR'),right,31,{align:'right'});
-
-  // KPIs compactos
-  const pdfWorkedFrancosTop=(s.staff||[]).map(normalizeStaffRow).reduce((a,r)=>a+(whole(r.count)*staffPaidFrancos(r)),0);
-  const cardY=36,gap=2.4,cardW=(contentW-gap*4)/5;
-  const cards=[
-    {label:'Jornadas necesarias',value:fmt(M.need)},
-    {label:'Disponibilidad bruta',value:fmt(M.gross)},
-    {label:'FT · Francos trabajados',value:fmt(pdfWorkedFrancosTop),worked:true},
-    {label:'Disponibilidad neta',value:fmt(M.net)},
-    {label:'Saldo mensual',value:(M.balance>=0?'+':'')+fmt(M.balance),accent:true}
-  ];
-  cards.forEach((c,i)=>{
-    const x=left+i*(cardW+gap);
-    const fill=c.accent?(M.balance>=0?greenSoft:redSoft):(c.worked?[244,248,255]:soft);
-    doc.setFillColor(...fill);
-    doc.setDrawColor(...line);
-    doc.roundedRect(x,cardY,cardW,17,1.6,1.6,'FD');
-    doc.setFont('helvetica','bold');
-    doc.setFontSize(5.5);
-    doc.setTextColor(...muted);
-    doc.text(c.label.toUpperCase(),x+2.7,cardY+5);
-    doc.setFontSize(11.2);
-    doc.setTextColor(...(c.accent?(M.balance>=0?green:red):ink));
-    doc.text(c.value,x+2.7,cardY+12.5);
-  });
-
-  let cursor=59;
-  const common={
-    theme:'grid',
-    pageBreak:'avoid',
-    rowPageBreak:'avoid',
-    styles:{
-      font:'helvetica',
-      fontSize:tableFont,
-      cellPadding:{top:tablePad,right:1.8,bottom:tablePad,left:1.8},
-      textColor:ink,
-      lineColor:line,
-      lineWidth:.18,
-      valign:'middle',
-      overflow:'linebreak'
-    },
-    headStyles:{
-      fillColor:black,
-      textColor:[255,255,255],
-      fontStyle:'bold',
-      fontSize:7.5,
-      halign:'center',
-      cellPadding:{top:1.6,right:1.8,bottom:1.6,left:1.8}
-    },
-    footStyles:{
-      fillColor:soft2,
-      textColor:ink,
-      fontStyle:'bold',
-      cellPadding:{top:1.6,right:1.8,bottom:1.6,left:1.8}
-    },
-    alternateRowStyles:{fillColor:[251,250,250]},
-    margin:{left,right:14,bottom:18}
-  };
-
-  function ensureSpace(height){if(cursor+height>277){doc.addPage();cursor=14}}
-
-  // Plan de servicio
-  cursor=addSectionTitle('Plan de servicio',cursor);
-  doc.autoTable({
-    ...common,
-    startY:cursor,
-    head:[['Tipo','Descripción','Flota','Días','Jornadas']],
-    body:planRows,
-    foot:[[
-      {content:'Total',colSpan:3,styles:{halign:'left'}},
-      {content:fmt(planDays),styles:{halign:'center'}},
-      {content:fmt(M.need),styles:{halign:'right'}}
-    ]],
-    columnStyles:{
-      0:{cellWidth:27,halign:'left'},
-      1:{cellWidth:70,halign:'left'},
-      2:{cellWidth:25,halign:'center'},
-      3:{cellWidth:25,halign:'center'},
-      4:{cellWidth:35,halign:'right'}
-    }
-  });
-
-  cursor=doc.lastAutoTable.finalY+sectionGap;
-
-  // Dotación disponible
-  ensureSpace(20);
-  cursor=addSectionTitle('Dotación disponible',cursor);
-  doc.autoTable({
-    ...common,
-    startY:cursor,
-    head:[['Conductores','Días activos','Francos','Francos trab.','DNL','Total Desc.','Jorn./Cond.','Jorn. Disp.']],
-    body:staffRows,
-    foot:[[
-      {content:fmt(M.count),styles:{halign:'center'}},
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      {content:fmt(M.gross),styles:{halign:'center'}}
-    ]],
-    columnStyles:{
-      0:{halign:'center',cellWidth:21},
-      1:{halign:'center',cellWidth:22},
-      2:{halign:'center',cellWidth:19},
-      3:{halign:'center',cellWidth:24},
-      4:{halign:'center',cellWidth:16},
-      5:{halign:'center',cellWidth:23},
-      6:{halign:'center',cellWidth:25},
-      7:{halign:'right',cellWidth:32}
-    }
-  });
-
-  cursor=doc.lastAutoTable.finalY+2.5;
-
-    // Alerta por dotación insuficiente para el plan Hábil
-  if(staffShortage>0){
-    const alertH=12.5;
-    ensureSpace(alertH+3);
-    doc.setFillColor(255,241,241);
-    doc.setDrawColor(230,76,76);
-    doc.setLineWidth(.35);
-    doc.roundedRect(left,cursor,contentW,alertH,1.5,1.5,'FD');
-
-    doc.setFillColor(216,58,58);
-    doc.roundedRect(left+3,cursor+2.2,8,8,1.4,1.4,'F');
-    doc.setFont('helvetica','bold');
-    doc.setFontSize(9);
-    doc.setTextColor(255,255,255);
-    doc.text('!',left+7,cursor+7.7,{align:'center'});
-
-    doc.setFont('helvetica','bold');
-    doc.setFontSize(7.4);
-    doc.setTextColor(194,43,43);
-    doc.text('Dotación insuficiente para plan Hábil',left+14,cursor+4.8);
-
-    doc.setFont('helvetica','normal');
-    doc.setFontSize(6.1);
-    doc.setTextColor(103,74,74);
-    doc.text('Faltan '+fmt(staffShortage)+' conductores. La cobertura requerirá HHEE adicionales para completar los turnos',left+14,cursor+8.2);
-    doc.text('(8 a 10 hs por turno a cubrir).',left+14,cursor+11);
-
-    doc.setDrawColor(239,184,184);
-    doc.line(right-24,cursor+1.8,right-24,cursor+10.7);
-    doc.setFont('helvetica','normal');
-    doc.setFontSize(5.6);
-    doc.setTextColor(194,43,43);
-    doc.text('FALTAN',right-12,cursor+3.6,{align:'center'});
-    doc.setFont('helvetica','bold');
-    doc.setFontSize(12);
-    doc.text(fmt(staffShortage),right-12,cursor+8.1,{align:'center'});
-    doc.setFont('helvetica','normal');
-    doc.setFontSize(5.6);
-    doc.text('conductores',right-12,cursor+10.8,{align:'center'});
-
-    cursor+=alertH+2.5;
-  }else{
-    cursor+=sectionGap;
-  }
-
-  // Vacaciones: detalle y efecto en el presupuesto
-  ensureSpace(39);
-  doc.setFillColor(237,248,243);
-  doc.setDrawColor(145,203,178);
-  doc.setLineWidth(.35);
-  doc.roundedRect(left,cursor,contentW,28,1.8,1.8,'FD');
-  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,91,66);
-  doc.text('Vacaciones',left+4,cursor+6);
-  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...muted);
-  doc.text('Cada 4 días completos reduce 1 franco por conductor.',left+4,cursor+11);
-  const vacMetrics=[['DÍAS DE VACACIONES',M.vacation.days],['FRANCOS REDUCIDOS',M.vacation.relief],['DESCUENTO NETO',M.vacation.days-M.vacation.relief]];
-  vacMetrics.forEach((v,i)=>{
-    const x=left+4+i*59;
-    doc.setFont('helvetica','normal');doc.setFontSize(6.4);doc.setTextColor(...muted);doc.text(v[0],x,cursor+17);
-    doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,91,66);doc.text(fmt(v[1]),x,cursor+23);
-  });
-  cursor+=31;
-  if(M.vacation.items.length){
-    doc.autoTable({
-      ...common,startY:cursor,
-      head:[['Conductores','Días por conductor','Días de vacaciones','Francos reducidos','Descuento neto']],
-      body:M.vacation.items.map(v=>[fmt(v.count),fmt(v.daysPerPerson),fmt(v.days),fmt(v.relief),fmt(v.days-v.relief)]),
-      foot:[['Total','',fmt(M.vacation.days),fmt(M.vacation.relief),fmt(M.vacation.days-M.vacation.relief)]],
-      columnStyles:{0:{cellWidth:33,halign:'center'},1:{cellWidth:37,halign:'center'},2:{cellWidth:38,halign:'right'},3:{cellWidth:38,halign:'right'},4:{cellWidth:36,halign:'right'}}
-    });
-    cursor=doc.lastAutoTable.finalY+sectionGap;
-  }else{
-    ensureSpace(7);
-    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...muted);doc.text('Sin vacaciones cargadas.',left+4,cursor+3);
-    cursor+=sectionGap+5;
-  }
-
-  // Incidencias
-  ensureSpace(20);
-  cursor=addSectionTitle('Incidencias',cursor);
-  doc.autoTable({
-    ...common,
-    startY:cursor,
-    head:[['Concepto','Tipo','Valor','Descuento']],
-    body:incidenceRows,
-    foot:[[
-      {content:'Total',colSpan:3,styles:{halign:'left'}},
-      {content:fmt(M.dedItems.reduce((sum,value)=>sum+value,0)),styles:{halign:'right'}}
-    ]],
-    columnStyles:{
-      0:{cellWidth:72,halign:'left'},
-      1:{cellWidth:38,halign:'center'},
-      2:{cellWidth:30,halign:'center'},
-      3:{cellWidth:42,halign:'right'}
-    }
-  });
-
-  cursor=doc.lastAutoTable.finalY+5;
-
-  // Resultado final compacto
-  const resultH=35;
-  ensureSpace(resultH);
-  const boxFill=M.balance>=0?greenSoft:redSoft;
-  const boxAccent=M.balance>=0?green:red;
-  doc.setFillColor(...boxFill);
-  doc.setDrawColor(...boxAccent);
-  doc.setLineWidth(.45);
-  doc.roundedRect(left,cursor,contentW,resultH,1.8,1.8,'FD');
-
-  doc.setFont('helvetica','bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(...ink);
-  doc.text('Resultado del presupuesto',left+4,cursor+6.5);
-
-  const pdfWorkedFrancos=(s.staff||[]).map(normalizeStaffRow).reduce((a,r)=>a+(whole(r.count)*staffPaidFrancos(r)),0);
-  doc.setFont('helvetica','normal');
-  doc.setFontSize(8.0);
-  doc.setTextColor(...muted);
-  doc.text('Conductores: '+fmt(M.count),left+4,cursor+13);
-  doc.text('Francos trabajados: '+fmt(pdfWorkedFrancos),left+4,cursor+19);
-  doc.text('Descuentos totales: '+fmt(M.deds)+' jornadas',left+4,cursor+25);
-  doc.text('Cobertura: '+fmt(M.cov,1)+'%',left+4,cursor+31);
-
-  doc.setFont('helvetica','bold');
-  doc.setFontSize(7.8);
-  doc.setTextColor(...muted);
-  doc.text('SALDO',right-4,cursor+7,{align:'right'});
-  doc.setFontSize(17);
-  doc.setTextColor(...boxAccent);
-  doc.text((M.balance>=0?'+':'')+fmt(M.balance)+' jornadas',right-4,cursor+17,{align:'right'});
-  doc.setFont('helvetica','normal');
-  doc.setFontSize(7);
-  doc.setTextColor(...muted);
-  doc.text(M.balance>=0?'Margen disponible':'Déficit respecto del plan',right-4,cursor+23,{align:'right'});
-
-  // Pie en cada página
-  const pageCount=doc.getNumberOfPages();
-  for(let page=1;page<=pageCount;page++){
-    doc.setPage(page);doc.setDrawColor(...line);doc.setLineWidth(.25);doc.line(left,282,right,282);
-    doc.setFont('helvetica','normal');doc.setFontSize(6.8);doc.setTextColor(...muted);
-    doc.text('Presupuesto mensual de conducción - '+periodLabel(s.period),left,287);
-    doc.text('Página '+page+' de '+pageCount,right,287,{align:'right'});
-  }
-
-  doc.save(`${safeFileName(s.name)}_${s.period||'sin_periodo'}.pdf`);
+  y+=gap;
+ }
+ try{doc.addImage(document.querySelector('.brand img').src,'PNG',left,5,20,12)}catch(e){}
+ doc.setTextColor(...ink);fit('Presupuesto mensual de conducción',33,10,125,13,'left',true);
+ doc.setTextColor(...muted);fit('Transporte San José S.A. · '+periodLabel(s.period),33,15,125,7.5);
+ doc.setTextColor(...ink);fit(s.name||'Presupuesto',left,22,115,8,'left',true);
+ fit(String(s.status||'Borrador').toUpperCase(),right,22,35,7,'right',true);
+ const cards=[['JORNADAS NECESARIAS',M.need],['DISPONIBILIDAD BRUTA',M.gross],['FT TRABAJADOS',worked],['DISPONIBILIDAD NETA',M.net],['SALDO MENSUAL',M.balance]];
+ const cardGap=2,cardWidth=(width-cardGap*4)/5;
+ cards.forEach((c,i)=>{const x=left+i*(cardWidth+cardGap);doc.setFillColor(...(i===4?[235,248,243]:[248,246,247]));doc.roundedRect(x,26,cardWidth,15,1.2,1.2,'F');doc.setTextColor(...muted);fit(c[0],x+2,31,cardWidth-4,5.8,'left',true);doc.setTextColor(...(i===4?green:ink));fit((i===4&&c[1]>=0?'+':'')+fmt(c[1]),x+2,38,cardWidth-4,11,'left',true)});
+ section('Plan de servicio');
+ table(['Tipo','Descripción','Flota','Días','Jornadas'],planRows,['Total','', '',fmt((s.plan||[]).reduce((a,r)=>a+whole(r.days),0)),fmt(M.need)],[.15,.37,.14,.14,.20]);
+ section('Dotación disponible');
+ table(['Conductores','Días activos','Francos','Francos trab.','DNL','Total desc.','Jorn./cond.','Jorn. disp.'],staffRows,[fmt(M.count),'','','','','','',fmt(M.gross)],[.12,.13,.10,.14,.09,.14,.13,.15]);
+ if(shortage){doc.setFillColor(255,241,241);doc.roundedRect(left,y,width,6,1,1,'F');doc.setTextColor(190,40,40);fit('Dotación insuficiente para plan hábil: faltan '+fmt(shortage)+' conductores.',left+2,y+4,width-4,7,'left',true);y+=8}
+ doc.setFillColor(237,248,243);doc.setDrawColor(145,203,178);doc.roundedRect(left,y,width,20,1.5,1.5,'FD');
+ doc.setTextColor(20,91,66);fit('Vacaciones',left+3,y+5,45,9,'left',true);
+ doc.setTextColor(...muted);fit('Cada 4 días completos reduce 1 franco por conductor.',left+3,y+9,width-6,6.5);
+ [['DÍAS DE VACACIONES',M.vacation.days],['FRANCOS REDUCIDOS',M.vacation.relief],['DESCUENTO NETO',M.vacation.days-M.vacation.relief]].forEach((v,i)=>{const x=left+3+i*62;doc.setTextColor(...muted);fit(v[0],x,y+13,59,5.6,'left',true);doc.setTextColor(20,91,66);fit(fmt(v[1]),x,y+18,59,8,'left',true)});
+ y+=20+gap;
+ table(['Conductores','Días por conductor','Días de vacaciones','Francos reducidos','Descuento neto'],vacRows,['Total','',fmt(M.vacation.days),fmt(M.vacation.relief),fmt(M.vacation.days-M.vacation.relief)],[.17,.20,.21,.21,.21]);
+ section('Incidencias');
+ table(['Concepto','Tipo','Valor','Descuento'],incidenceRows,['Total','','',fmt(M.dedItems.reduce((a,v)=>a+v,0))],[.40,.21,.16,.23]);
+ doc.setFillColor(...(M.balance>=0?[235,248,243]:[255,239,237]));doc.setDrawColor(...(M.balance>=0?green:[204,67,58]));doc.roundedRect(left,y,width,24,1.5,1.5,'FD');
+ doc.setTextColor(...ink);fit('Resultado del presupuesto',left+3,y+5,100,9,'left',true);
+ doc.setTextColor(...muted);fit('Conductores: '+fmt(M.count)+'  ·  Francos trabajados: '+fmt(worked),left+3,y+10,125,7);fit('Descuentos totales: '+fmt(M.deds)+' jornadas  ·  Cobertura: '+fmt(M.cov,1)+'%',left+3,y+16,125,7);
+ doc.setTextColor(...(M.balance>=0?green:[204,67,58]));fit((M.balance>=0?'+':'')+fmt(M.balance)+' jornadas',right-3,y+14,55,13,'right',true);
+ doc.setDrawColor(...line);doc.line(left,284,right,284);doc.setTextColor(...muted);fit('Presupuesto mensual de conducción - '+periodLabel(s.period),left,289,150,6.5);fit('Página 1 de 1',right,289,35,6.5,'right');
+ doc.save(safeFileName(s.name)+'_'+(s.period||'sin_periodo')+'.pdf');
 }
 function exportJSON(){let blob=new Blob([JSON.stringify(getSaved(),null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tsj-presupuestos-respaldo.json';a.click();URL.revokeObjectURL(a.href)}function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}initConductionBudget();
 renderAll();
