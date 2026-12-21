@@ -4693,6 +4693,7 @@ function downloadPDFFromSnapshot(s){
   const redSoft=[255,239,237];
   const black=[24,21,24];
   const M=computeMetricsData(s.plan||[],s.staff||[],s.deductions||[],s.vacationGroups||[]);
+  if(M.vacation.errors.length){alert('Revisá los datos de vacaciones antes de descargar.');return}
   const left=14,right=196,contentW=182;
 
   const planRows=(s.plan||[]).map(r=>[
@@ -4736,8 +4737,7 @@ function downloadPDFFromSnapshot(s){
     ];
   });
 
-  M.vacation.items.forEach(v=>incidenceRows.push(['Vacaciones','Jornadas',v.count+' × '+v.daysPerPerson,fmt(v.days-v.relief)]));
-  const totalDataRows=planRows.length+staffRows.length+incidenceRows.length;
+  const totalDataRows=planRows.length+staffRows.length+incidenceRows.length+M.vacation.items.length;
   const dense=totalDataRows>11;
   const tableFont=dense?7.0:7.8;
   const tablePad=dense?1.15:1.45;
@@ -4842,8 +4842,10 @@ function downloadPDFFromSnapshot(s){
       cellPadding:{top:1.6,right:1.8,bottom:1.6,left:1.8}
     },
     alternateRowStyles:{fillColor:[251,250,250]},
-    margin:{left,right:14}
+    margin:{left,right:14,bottom:18}
   };
+
+  function ensureSpace(height){if(cursor+height>277){doc.addPage();cursor=14}}
 
   // Plan de servicio
   cursor=addSectionTitle('Plan de servicio',cursor);
@@ -4869,6 +4871,7 @@ function downloadPDFFromSnapshot(s){
   cursor=doc.lastAutoTable.finalY+sectionGap;
 
   // Dotación disponible
+  ensureSpace(20);
   cursor=addSectionTitle('Dotación disponible',cursor);
   doc.autoTable({
     ...common,
@@ -4902,6 +4905,7 @@ function downloadPDFFromSnapshot(s){
     // Alerta por dotación insuficiente para el plan Hábil
   if(staffShortage>0){
     const alertH=12.5;
+    ensureSpace(alertH+3);
     doc.setFillColor(255,241,241);
     doc.setDrawColor(230,76,76);
     doc.setLineWidth(.35);
@@ -4943,7 +4947,40 @@ function downloadPDFFromSnapshot(s){
     cursor+=sectionGap;
   }
 
+  // Vacaciones: detalle y efecto en el presupuesto
+  ensureSpace(39);
+  doc.setFillColor(237,248,243);
+  doc.setDrawColor(145,203,178);
+  doc.setLineWidth(.35);
+  doc.roundedRect(left,cursor,contentW,28,1.8,1.8,'FD');
+  doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,91,66);
+  doc.text('Vacaciones',left+4,cursor+6);
+  doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...muted);
+  doc.text('Cada 4 días completos reduce 1 franco por conductor.',left+4,cursor+11);
+  const vacMetrics=[['DÍAS DE VACACIONES',M.vacation.days],['FRANCOS REDUCIDOS',M.vacation.relief],['DESCUENTO NETO',M.vacation.days-M.vacation.relief]];
+  vacMetrics.forEach((v,i)=>{
+    const x=left+4+i*59;
+    doc.setFont('helvetica','normal');doc.setFontSize(6.4);doc.setTextColor(...muted);doc.text(v[0],x,cursor+17);
+    doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(20,91,66);doc.text(fmt(v[1]),x,cursor+23);
+  });
+  cursor+=31;
+  if(M.vacation.items.length){
+    doc.autoTable({
+      ...common,startY:cursor,
+      head:[['Conductores','Días por conductor','Días de vacaciones','Francos reducidos','Descuento neto']],
+      body:M.vacation.items.map(v=>[fmt(v.count),fmt(v.daysPerPerson),fmt(v.days),fmt(v.relief),fmt(v.days-v.relief)]),
+      foot:[['Total','',fmt(M.vacation.days),fmt(M.vacation.relief),fmt(M.vacation.days-M.vacation.relief)]],
+      columnStyles:{0:{cellWidth:33,halign:'center'},1:{cellWidth:37,halign:'center'},2:{cellWidth:38,halign:'right'},3:{cellWidth:38,halign:'right'},4:{cellWidth:36,halign:'right'}}
+    });
+    cursor=doc.lastAutoTable.finalY+sectionGap;
+  }else{
+    ensureSpace(7);
+    doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...muted);doc.text('Sin vacaciones cargadas.',left+4,cursor+3);
+    cursor+=sectionGap+5;
+  }
+
   // Incidencias
+  ensureSpace(20);
   cursor=addSectionTitle('Incidencias',cursor);
   doc.autoTable({
     ...common,
@@ -4952,7 +4989,7 @@ function downloadPDFFromSnapshot(s){
     body:incidenceRows,
     foot:[[
       {content:'Total',colSpan:3,styles:{halign:'left'}},
-      {content:fmt(M.deds),styles:{halign:'right'}}
+      {content:fmt(M.dedItems.reduce((sum,value)=>sum+value,0)),styles:{halign:'right'}}
     ]],
     columnStyles:{
       0:{cellWidth:72,halign:'left'},
@@ -4966,8 +5003,7 @@ function downloadPDFFromSnapshot(s){
 
   // Resultado final compacto
   const resultH=35;
-  const maxResultY=246;
-  if(cursor>maxResultY) cursor=maxResultY;
+  ensureSpace(resultH);
   const boxFill=M.balance>=0?greenSoft:redSoft;
   const boxAccent=M.balance>=0?green:red;
   doc.setFillColor(...boxFill);
@@ -4986,7 +5022,7 @@ function downloadPDFFromSnapshot(s){
   doc.setTextColor(...muted);
   doc.text('Conductores: '+fmt(M.count),left+4,cursor+13);
   doc.text('Francos trabajados: '+fmt(pdfWorkedFrancos),left+4,cursor+19);
-  doc.text('Incidencias: '+fmt(M.deds)+' jornadas',left+4,cursor+25);
+  doc.text('Descuentos totales: '+fmt(M.deds)+' jornadas',left+4,cursor+25);
   doc.text('Cobertura: '+fmt(M.cov,1)+'%',left+4,cursor+31);
 
   doc.setFont('helvetica','bold');
@@ -5001,15 +5037,14 @@ function downloadPDFFromSnapshot(s){
   doc.setTextColor(...muted);
   doc.text(M.balance>=0?'Margen disponible':'Déficit respecto del plan',right-4,cursor+23,{align:'right'});
 
-  // Pie único A4
-  doc.setDrawColor(...line);
-  doc.setLineWidth(.25);
-  doc.line(left,282,right,282);
-  doc.setFont('helvetica','normal');
-  doc.setFontSize(6.8);
-  doc.setTextColor(...muted);
-  doc.text('Presupuesto mensual de conducción - '+periodLabel(s.period),left,287);
-  doc.text('Página 1 de 1',right,287,{align:'right'});
+  // Pie en cada página
+  const pageCount=doc.getNumberOfPages();
+  for(let page=1;page<=pageCount;page++){
+    doc.setPage(page);doc.setDrawColor(...line);doc.setLineWidth(.25);doc.line(left,282,right,282);
+    doc.setFont('helvetica','normal');doc.setFontSize(6.8);doc.setTextColor(...muted);
+    doc.text('Presupuesto mensual de conducción - '+periodLabel(s.period),left,287);
+    doc.text('Página '+page+' de '+pageCount,right,287,{align:'right'});
+  }
 
   doc.save(`${safeFileName(s.name)}_${s.period||'sin_periodo'}.pdf`);
 }
