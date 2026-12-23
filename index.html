@@ -1692,7 +1692,10 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 .traffic-calendar .tc-roles-head p{margin:4px 0;color:#625b61;font-size:12px}
 .traffic-calendar .tc-roles-head select{min-width:65px;margin-left:6px}
 .traffic-calendar .tc-roles-scroll{overflow:auto;margin-top:10px}
-.traffic-calendar .tc-roles-scroll table{min-width:420px}
+.traffic-calendar .tc-roles-scroll table{width:100%!important;min-width:420px;table-layout:fixed}
+.traffic-calendar .tc-roles-scroll th:nth-child(1){width:50%}
+.traffic-calendar .tc-roles-scroll th:nth-child(2){width:20%}
+.traffic-calendar .tc-roles-scroll th:nth-child(3){width:30%}
 .traffic-calendar .tc-roles-scroll th,.traffic-calendar .tc-roles-scroll td{padding:7px 9px;text-align:left;font-size:11px}
 .traffic-calendar .tc-roles-scroll th{background:#e1eee8}
 </style>
