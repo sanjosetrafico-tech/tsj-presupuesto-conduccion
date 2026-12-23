@@ -1692,7 +1692,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 .traffic-calendar .tc-roles-head p{margin:4px 0;color:#625b61;font-size:12px}
 .traffic-calendar .tc-roles-head select{min-width:65px;margin-left:6px}
 .traffic-calendar .tc-roles-scroll{overflow:auto;margin-top:10px}
-.traffic-calendar .tc-roles-scroll table{min-width:760px}
+.traffic-calendar .tc-roles-scroll table{min-width:420px}
 .traffic-calendar .tc-roles-scroll th,.traffic-calendar .tc-roles-scroll td{padding:7px 9px;text-align:left;font-size:11px}
 .traffic-calendar .tc-roles-scroll th{background:#e1eee8}
 </style>
@@ -2419,7 +2419,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 <div class="traffic-calendar">
  <div class="budget-context"><div><h2>Calendario Tráfico</h2><p>Turnos mensuales y vacaciones.</p></div></div>
  <p class="tc-status" id="traffic-status" role="status" aria-live="polite"></p><section class="panel"><div class="tc-head"><div><h2>Quién trabaja</h2><p class="help">Vista rápida de los turnos previstos.</p></div></div><div class="tc-quick" id="traffic-quick"></div></section>
- <section class="panel"><div class="tc-head"><div><h2>Calendario mensual</h2><p class="help">Turnos por persona y día. Podés editar cada celda.</p></div><div class="tc-controls"><select id="traffic-month" aria-label="Mes del calendario" onchange="trafficSelectedDay=0;trafficVacationDay=0;trafficRoleDay=0;trafficRenderAll()"></select><input id="traffic-new-month" type="month" aria-label="Agregar otro mes"><button class="btn ghost" type="button" onclick="trafficSelectNewMonth()">Ir al mes</button><button class="btn ghost" type="button" onclick="trafficAddPerson()">+ Agregar persona</button></div></div><div id="traffic-roles"></div><div id="traffic-month-view"></div></section>
+ <section class="panel"><div class="tc-head"><div><h2>Calendario mensual</h2><p class="help">Turnos por persona y día. Podés editar cada celda.</p></div><div class="tc-controls"><select id="traffic-month" aria-label="Mes del calendario" onchange="trafficSelectedDay=0;trafficVacationDay=0;trafficRenderAll()"></select><input id="traffic-new-month" type="month" aria-label="Agregar otro mes"><button class="btn ghost" type="button" onclick="trafficSelectNewMonth()">Ir al mes</button><button class="btn ghost" type="button" onclick="trafficAddPerson()">+ Agregar persona</button></div></div><div id="traffic-roles"></div><div id="traffic-month-view"></div></section>
  
 </div></section>
 
@@ -4847,7 +4847,7 @@ function trafficSelectNewMonth(){
  const input=document.getElementById('traffic-new-month'),period=input.value;if(!/^\d{4}-\d{2}$/.test(period))return;
  const selector=document.getElementById('traffic-month');
  if(!Array.from(selector.options).some(option=>option.value===period)){const option=document.createElement('option');option.value=period;option.textContent=period;selector.appendChild(option)}
- selector.value=period;trafficSelectedDay=0;trafficVacationDay=0;trafficRoleDay=0;trafficRenderAll();
+ selector.value=period;trafficSelectedDay=0;trafficVacationDay=0;trafficRenderAll();
 }
 function trafficHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function trafficRenderAll(){trafficRenderMonth();trafficRenderQuick();trafficRenderRoles()}
@@ -4868,7 +4868,6 @@ function trafficGrid(kind){
 }
 function trafficSelectDay(day){trafficSelectedDay=day;trafficRenderMonth()}
 function trafficSelectVacationDay(day){trafficVacationDay=day;trafficRenderVacations()}
-let trafficRoleDay=0;
 const TRAFFIC_RECESS_ROLES=[
  {label:'Planillería + Guardia 1',code:'P + G1',hours:'03:00 - 12:00',priority:['VARGAS 5027','GIMENEZ 5016']},
  {label:'Guardia 2',code:'G2',hours:'12:00 - 21:00',priority:['RIOS 5015','TECHEIRA 5019']},
@@ -4878,23 +4877,10 @@ const TRAFFIC_RECESS_ROLES=[
  {label:'Inspector TT 1',code:'TT1',hours:'13:00 - 22:00',priority:['TECHEIRA 5019','ENRICO 5033']},
  {label:'Inspector TT 2',code:'TT2',hours:'15:00 - 00:00',priority:['GODOY 5029','ENRICO 5033']}
 ];
-function trafficRoleProposals(rows,day){
- const work=new Set(['P TM','P TT','P JR','G TM','G TT','TM','TT','AD/G']),used=new Set();
- return TRAFFIC_RECESS_ROLES.map(role=>{
-  const eligible=role.priority.map(name=>({name,row:rows.find(p=>String(p.name||'').trim().toUpperCase()===name)}))
-   .filter(v=>v.row&&work.has(String(v.row.days?.[day]||'').trim().toUpperCase()));
-  const chosen=eligible.find(v=>!used.has(v.name));if(chosen)used.add(chosen.name);
-  return {...role,chosen:chosen?.name||''};
- });
-}
 function trafficRenderRoles(){
  const root=document.getElementById('traffic-roles');if(!root)return;
  const period=trafficCurrentMonth();if(!['2027-01','2027-02'].includes(period)){root.innerHTML='';return}
- const rows=trafficRead().months[period]||[],parts=period.split('-').map(Number),count=new Date(parts[0],parts[1],0).getDate();
- const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
- const day=Math.min(count,Math.max(1,trafficRoleDay||((period===today)?now.getDate():1)));trafficRoleDay=day;
- const proposals=trafficRoleProposals(rows,day);
- root.innerHTML='<div class="tc-roles-panel"><div class="tc-roles-head"><div><b>Roles y horarios · receso</b><p>Propuesta según prioridad y turnos cargados, sin repetir personas. Verificá la asignación.</p></div><label>Día <select aria-label="Día de roles" onchange="trafficRoleDay=Number(this.value);trafficRenderRoles()">'+Array.from({length:count},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===day?'selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label></div><div class="tc-roles-scroll"><table><thead><tr><th>Puesto</th><th>Código</th><th>Horario</th><th>Propuesta del día</th><th>Prioridad</th></tr></thead><tbody>'+proposals.map(p=>'<tr><td>'+trafficHtml(p.label)+'</td><td>'+trafficHtml(p.code)+'</td><td>'+trafficHtml(p.hours)+'</td><td>'+(p.chosen?trafficHtml(p.chosen):'Sin asignar')+'</td><td>'+p.priority.map(trafficHtml).join(' → ')+'</td></tr>').join('')+'</tbody></table></div></div>';
+ root.innerHTML='<div class="tc-roles-panel"><div class="tc-roles-head"><b>Roles y horarios · receso</b></div><div class="tc-roles-scroll"><table><thead><tr><th>Puesto</th><th>Código</th><th>Horario</th></tr></thead><tbody>'+TRAFFIC_RECESS_ROLES.map(p=>'<tr><td>'+trafficHtml(p.label)+'</td><td>'+trafficHtml(p.code)+'</td><td>'+trafficHtml(p.hours)+'</td></tr>').join('')+'</tbody></table></div></div>';
 }
 function trafficRenderQuick(){
  const root=document.getElementById('traffic-quick');if(!root)return;
