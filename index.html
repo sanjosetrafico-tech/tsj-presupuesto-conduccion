@@ -4870,13 +4870,13 @@ function trafficSelectDay(day){trafficSelectedDay=day;trafficRenderMonth()}
 function trafficSelectVacationDay(day){trafficVacationDay=day;trafficRenderVacations()}
 let trafficRoleDay=0;
 const TRAFFIC_RECESS_ROLES=[
- {label:'Planillería + Guardia 1',code:'P + G1',hours:'03:00 - 12:00',priority:['VARGAS 5027','GIMENEZ 5016','CASALONGUE 5028']},
+ {label:'Planillería + Guardia 1',code:'P + G1',hours:'03:00 - 12:00',priority:['VARGAS 5027','GIMENEZ 5016']},
  {label:'Guardia 2',code:'G2',hours:'12:00 - 21:00',priority:['RIOS 5015','TECHEIRA 5019']},
- {label:'Planillería + Guardia 3',code:'P + G3',hours:'18:00 - 02:00',priority:['SOLARIO 5012','TECHEIRA 5019','GODOY 5029']},
- {label:'Inspector TM 1',code:'TM1',hours:'04:00 - 13:00',priority:['GIMENEZ 5016','CASALONGUE 5028','ENRICO 5033']},
- {label:'Inspector TM 2',code:'TM2',hours:'06:00 - 15:00',priority:['GIMENEZ 5016','CASALONGUE 5028','ENRICO 5033']},
- {label:'Inspector TT 1',code:'TT1',hours:'13:00 - 22:00',priority:['TECHEIRA 5019','GODOY 5029']},
- {label:'Inspector TT 2',code:'TT2',hours:'15:00 - 00:00',priority:['TECHEIRA 5019','GODOY 5029']}
+ {label:'Planillería + Guardia 3',code:'P + G3',hours:'18:00 - 02:00',priority:['SOLARIO 5012','GODOY 5029']},
+ {label:'Inspector TM 1',code:'TM1',hours:'04:00 - 13:00',priority:['GIMENEZ 5016','CASALONGUE 5028']},
+ {label:'Inspector TM 2',code:'TM2',hours:'06:00 - 15:00',priority:['CASALONGUE 5028']},
+ {label:'Inspector TT 1',code:'TT1',hours:'13:00 - 22:00',priority:['TECHEIRA 5019','ENRICO 5033']},
+ {label:'Inspector TT 2',code:'TT2',hours:'15:00 - 00:00',priority:['GODOY 5029','ENRICO 5033']}
 ];
 function trafficRoleProposals(rows,day){
  const work=new Set(['P TM','P TT','P JR','G TM','G TT','TM','TT','AD/G']),used=new Set();
