@@ -2428,7 +2428,7 @@ body.tsj-auth-locked .tsj-login-overlay{display:flex}
 <div class="traffic-calendar">
  <div class="budget-context"><div><h2>Calendario Tráfico</h2><p>Turnos mensuales y vacaciones.</p></div></div>
  <p class="tc-status" id="traffic-status" role="status" aria-live="polite"></p><section class="panel"><div class="tc-head"><div><h2>Quién trabaja</h2><p class="help">Vista rápida de los turnos previstos.</p></div></div><div class="tc-quick" id="traffic-quick"></div></section>
- <section class="panel"><div class="tc-head"><div><h2>Calendario mensual</h2><p class="help">Turnos por persona y día. Podés editar cada celda.</p></div><div class="tc-controls"><select id="traffic-month" aria-label="Mes del calendario" onchange="trafficSelectedDay=0;trafficVacationDay=0;trafficRenderAll()"></select><input id="traffic-new-month" type="month" aria-label="Agregar otro mes"><button class="btn ghost" type="button" onclick="trafficSelectNewMonth()">Ir al mes</button><button class="btn ghost" type="button" onclick="trafficAddPerson()">+ Agregar persona</button></div></div><div id="traffic-month-view"></div><div id="traffic-roles"></div></section>
+ <section class="panel"><div class="tc-head"><div><h2>Calendario mensual</h2><p class="help">Turnos por persona y día. Podés editar cada celda.</p></div><div class="tc-controls"><select id="traffic-month" aria-label="Mes del calendario" onchange="trafficSelectedDay=0;trafficVacationDay=0;trafficRenderAll()"></select><input id="traffic-new-month" type="month" aria-label="Agregar otro mes"><button class="btn ghost" type="button" onclick="trafficSelectNewMonth()">Ir al mes</button><button class="btn ghost" type="button" onclick="trafficAddPerson()">+ Agregar persona</button><button class="btn pdf" type="button" onclick="trafficExportPDF()">Exportar PDF</button></div></div><div id="traffic-month-view"></div><div id="traffic-roles"></div></section>
  
 </div></section>
 
@@ -4918,6 +4918,64 @@ function trafficRenderRoles(){
  const root=document.getElementById('traffic-roles');if(!root)return;
  const period=trafficCurrentMonth();if(!['2027-01','2027-02'].includes(period)){root.innerHTML='';return}
  root.innerHTML='<div class="tc-roles-panel"><div class="tc-roles-head"><b>Roles y horarios · receso</b></div><div class="tc-roles-scroll"><table><thead><tr><th>Puesto</th><th>Código</th><th>Horario</th></tr></thead><tbody>'+TRAFFIC_RECESS_ROLES.map(p=>'<tr><td>'+trafficHtml(p.label)+'</td><td>'+trafficHtml(p.code)+'</td><td>'+trafficHtml(p.hours)+'</td></tr>').join('')+'</tbody></table></div></div>';
+}
+function trafficExportPDF(){
+ if(!window.jspdf||!window.jspdf.jsPDF){alert('No se pudo cargar el generador de PDF.');return}
+ const period=trafficCurrentMonth(),parts=period.split('-').map(Number),year=parts[0],month=parts[1];
+ if(!year||!month)return;
+ const days=new Date(year,month,0).getDate(),people=trafficRead().months[period]||[];
+ const roles=['2027-01','2027-02'].includes(period)?TRAFFIC_RECESS_ROLES:[];
+ const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+ const left=6,width=285,nameWidth=34,dayWidth=(width-nameWidth)/days,headerY=15,headerH=7;
+ const roleHeight=roles.length?54:0,bodyCount=Math.max(1,people.length);
+ const rowH=Math.min(8,(198-(headerY+headerH)-roleHeight)/bodyCount);
+ const label=new Date(year,month-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'}).toUpperCase();
+ function fit(value,x,y,maxWidth,size,align='center',bold=false){
+  const str=String(value??'');doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
+  const measured=doc.getTextWidth(str);if(measured>maxWidth&&measured>0)doc.setFontSize(size*maxWidth/measured);
+  doc.text(str,x,y,{align});
+ }
+ function fill(x,y,w,h,bg){doc.setFillColor(...bg);doc.rect(x,y,w,h,'F');doc.setDrawColor(255,255,255);doc.setLineWidth(.08);doc.rect(x,y,w,h,'S')}
+ const fillFor=code=>{
+  if(code==='F'||code==='X')return [[255,177,180],[190,40,45]];
+  if(code==='LIC')return [[247,216,235],[143,42,101]];
+  if(code==='V')return [[214,196,250],[94,57,150]];
+  if(['P + G1','G2','P + G3','G TM','G TT'].includes(code))return [[188,235,212],[22,115,67]];
+  if(code==='P JR')return [[255,218,151],[160,87,0]];
+  if(code==='P TT')return [[206,222,255],[39,89,164]];
+  if(code==='P TM')return [[239,243,255],[39,89,164]];
+  if(code==='AD/G')return [[213,203,164],[35,35,35]];
+  return [[255,255,255],[122,42,175]];
+ };
+ doc.setFillColor(24,21,24);doc.roundedRect(left,6,width,7,1,1,'F');doc.setTextColor(255,255,255);
+ fit('CALENDARIO '+label,left+width/2,10.8,width-4,10,'center',true);
+ fill(left,headerY,nameWidth,headerH,[49,87,137]);doc.setTextColor(255,255,255);
+ fit('NOMBRE',left+nameWidth/2,headerY+4.4,nameWidth-2,6.5,'center',true);
+ const weekdays=['D','L','M','M','J','V','S'];
+ for(let d=1;d<=days;d++){
+  const x=left+nameWidth+(d-1)*dayWidth,wd=new Date(year,month-1,d).getDay();
+  const holiday=wd===0||wd===6||(period==='2026-12'&&[24,25,31].includes(d));
+  fill(x,headerY,dayWidth,headerH,holiday?[105,80,0]:[49,87,137]);doc.setTextColor(...(holiday?[255,216,104]:[255,255,255]));
+  fit(weekdays[wd],x+dayWidth/2,headerY+2.7,dayWidth-0.5,5.2,'center',true);fit(String(d),x+dayWidth/2,headerY+5.8,dayWidth-0.5,5.2,'center',true);
+ }
+ let y=headerY+headerH;const bandColors=[[86,82,83],[49,87,137],[49,87,137],[35,132,82],[35,132,82],[35,132,82],[191,118,0],[191,118,0],[191,118,0],[191,118,0]];
+ if(!people.length){fill(left,y,width,rowH,[248,246,247]);doc.setTextColor(85,80,85);fit('Sin turnos cargados',left+3,y+rowH*.65,width-6,7,'left');y+=rowH}
+ people.forEach((person,i)=>{
+  fill(left,y,nameWidth,rowH,bandColors[i%bandColors.length]);doc.setTextColor(255,255,255);
+  fit(person.name||'Sin nombre',left+1,y+rowH*.64,nameWidth-2,Math.min(6.5,rowH*1.1),'left',true);
+  for(let d=1;d<=days;d++){
+   const x=left+nameWidth+(d-1)*dayWidth,code=String(person.days?.[d]||'').trim().toUpperCase(),colors=fillFor(code);
+   fill(x,y,dayWidth,rowH,colors[0]);doc.setTextColor(...colors[1]);fit(code,x+dayWidth/2,y+rowH*.64,dayWidth-.7,Math.min(5.6,rowH*.95),'center',true);
+  }
+  y+=rowH;
+ });
+ if(roles.length){
+  y+=5;doc.setTextColor(22,20,22);fit('ROLES Y HORARIOS',left,y+4,width,8,'left',true);y+=7;
+  const cols=[width*.52,width*.20,width*.28],header=['PUESTO','CÓDIGO','HORARIO'];let x=left;
+  header.forEach((t,i)=>{fill(x,y,cols[i],5,[225,238,232]);doc.setTextColor(61,83,73);fit(t,x+2,y+3.4,cols[i]-4,6,'left',true);x+=cols[i]});y+=5;
+  roles.forEach((r,index)=>{x=left;[r.label,r.code,r.hours].forEach((t,i)=>{fill(x,y,cols[i],6,index%2?[248,251,249]:[255,255,255]);doc.setTextColor(30,30,30);fit(t,x+2,y+4,cols[i]-4,6.5,'left');x+=cols[i]});y+=6});
+ }
+ doc.save('Calendario_Trafico_'+period+'.pdf');
 }
 function trafficRenderQuick(){
  const root=document.getElementById('traffic-quick');if(!root)return;
